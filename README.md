@@ -68,3 +68,17 @@ Markdown Library/
 ## Development
 
 Run `python -m pytest -q`. CI tests Python 3.11/3.12 on Linux and macOS. Tests generate synthetic PDFs, never use private documents. The conversion code is original and uses upstream libraries via their public interfaces. License: AGPL-3.0-only (see LICENSE). No upstream endorsement is implied.
+
+### Experimental text-first export of v0.1.0 libraries
+
+`python tools/compact_export.py OLD_LIBRARY ORIGINAL_PDF_LIBRARY NEW_LIBRARY --expected N`
+creates a separate derivative library without copying generated page screenshots.
+It checks each original PDF, Markdown and JSONL against the original manifest,
+keeps OCR candidates and review comments, replaces generated screenshot embeds
+with comments, and stores losslessly compressed JSONL plus the original manifest
+and a new export manifest. The original PDF remains necessary to inspect any
+omitted visual content. No input is deleted. This is not a converter-cache format;
+do not run the v0.1.0 converter against the new directory. Verify the export and
+original PDFs before considering removal of the old library. Reruns verify and
+skip existing exports; edited outputs are refused. Use an output directory
+outside both inputs and cloud-synced locations.
