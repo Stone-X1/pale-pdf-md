@@ -297,6 +297,9 @@ def check_space(path, minimum):
 
 def main(argv=None):
     argv=list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0]=='quality-audit':
+        from .quality import dispatch
+        return dispatch(argv[1:])
     if argv and argv[0]=='encoding-review':
         from .repair import review_candidates
         p=argparse.ArgumentParser(prog='pale-pdf-md encoding-review')
@@ -334,7 +337,7 @@ def main(argv=None):
     if argv and argv[0]=='convert': argv=argv[1:]
     parser=argparse.ArgumentParser(description=__doc__ or 'Local PDF to Markdown batch conversion')
     parser.add_argument('source',type=Path); parser.add_argument('-o','--output',type=Path)
-    parser.epilog='Commands: convert, verify, audit, scan, render, report, inspect (use COMMAND --help). Legacy positional conversion syntax remains supported.'
+    parser.epilog='Commands: convert, verify, audit, quality-audit, scan, render, report, inspect (use COMMAND --help). Legacy positional conversion syntax remains supported.'
     parser.add_argument('--assets',choices=['text','full'],default='text')
     parser.add_argument('--min-free-gib',type=float,default=5)
     parser.add_argument('--allow-cloud-output',action='store_true')

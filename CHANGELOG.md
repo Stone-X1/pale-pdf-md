@@ -20,3 +20,8 @@
   encoding-repair for independent text-first exports; keep original records.
 - Verify derived repair manifests and replay candidate Markdown; preserve
   repairs when re-rendering saved records.
+
+## Unreleased — Text quality diagnostics
+
+- Add read-only `quality-audit` for native, compact and repaired libraries, with legacy count reconciliation, explicit signal combinations, document-level summaries, Unicode codepoint profiles and bounded source-diverse visual samples.
+- Keep known shift repairs separate; distinguish additional OCR/layout signals from historical encoding suspects. No automatic corrections or OCR. Preserve existing files and fail if the destination exists.
