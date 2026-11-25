@@ -1,0 +1,15 @@
+# Changelog
+
+## 0.2.0 (candidate)
+
+- Text-first conversion directly to gzip JSONL and Markdown; optional full page snapshots.
+- Temporary OCR rasters, OCR character/empty/failure counters, completion-order progress and extraction heartbeat.
+- Local default destination, conservative cloud-path guard, periodic disk reserve check.
+- Independent verification for native and legacy compact libraries; scan, inspect, report, render and stratified audit commands.
+- Preserve existing v0.1.0 history and migration tool. Existing libraries are not automatically modified.
+- File-level parallelism remains; page checkpoints and better reading-order/OCR algorithms deferred.
+
+## 0.1.0
+
+- Initial native text, OCR, full page snapshots, manifests and file-level batch conversion.
+- Experimental compact export added after the initial tag.

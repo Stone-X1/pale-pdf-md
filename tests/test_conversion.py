@@ -1,4 +1,5 @@
 import json
+import gzip
 from pathlib import Path
 import pymupdf as fitz
 import pytest
@@ -16,7 +17,7 @@ def test_roundtrip(tmp_path):
     source=tmp_path/'test.pdf'; make_pdf(source); dest=tmp_path/'out'
     r=convert(source,dest,Options()); assert r['pages']==2
     assert 'PDF page 000002' in (dest/'test.md').read_text()
-    assert len((dest/'pages.jsonl').read_text().splitlines())==2
+    assert len(gzip.open(dest/'pages.jsonl.gz','rt').read().splitlines())==2
     m=json.loads((dest/'manifest.json').read_text()); assert m['pages']==2
     assert convert(source,dest,Options())['status']=='skipped'
     with pytest.raises(RuntimeError): convert(source,dest,Options(profile='literal'))
@@ -37,7 +38,7 @@ def test_visual_page(tmp_path):
     s=tmp_path/'vector.pdf'
     with fitz.open() as d:
         p=d.new_page(); p.draw_rect(fitz.Rect(10,10,80,80)); d.save(s)
-    o=tmp_path/'out'; r=convert(s,o,Options()); assert r['review_pages']==1
+    o=tmp_path/'out'; r=convert(s,o,Options(assets='full')); assert r['review_pages']==1
     assert (o/'assets'/'page-000001.png').is_file()
 
 
@@ -66,7 +67,7 @@ def test_repeated_margins(tmp_path):
         d.save(s)
     o=tmp_path/'out'; convert(s,o,Options(margins=True))
     assert 'Repeated footer' not in (o/'test.md').read_text()
-    assert 'Repeated footer' in (o/'pages.jsonl').read_text()
+    assert 'Repeated footer' in gzip.open(o/'pages.jsonl.gz','rt').read()
 
 
 def test_source_unchanged_and_filename(tmp_path):

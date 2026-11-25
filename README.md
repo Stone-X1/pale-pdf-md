@@ -1,10 +1,10 @@
 # PALE PDF → Markdown
 
-Local-first batch conversion for born-digital prose, archived forum threads and other text-heavy PDFs. It preserves source page references and flags problematic pages rather than inventing missing text. No API key or hosted language model is required. Not a universal mathematical PDF parser.
+Local-first, text-first batch conversion of prose and archived PDFs to Markdown, with page-level provenance. No hosted model or API key. AGPL-3.0-only. v0.2.0 is a release candidate pending real macOS library verification; not a universal PDF parser.
 
-## macOS quick start (Apple Silicon)
+## Install (macOS / Linux)
 
-Install Python 3.11+ using Homebrew if needed (`brew install python@3.12`). From this repository:
+Python 3.11+; optional local Tesseract. On macOS: `brew install python@3.12 tesseract tesseract-lang`.
 
 ```sh
 python3 -m venv .venv
@@ -14,27 +14,18 @@ python -m pytest -q
 pale-pdf-md --help
 ```
 
-Convert an entire folder, including subfolders. Choose a **different** output folder outside the source directory:
+## Convert
 
 ```sh
-pale-pdf-md '/path/to/PDF Library' -o '/path/to/Markdown Library' --workers 4
+pale-pdf-md scan '/path/to/PDF Library'
+pale-pdf-md convert '/path/to/PDF Library' -o "$HOME/LocalLibrary/Markdown Library" --workers 4
+# Optional Chinese and English OCR:
+pale-pdf-md convert '/path/to/PDF Library' -o "$HOME/LocalLibrary/OCR Library" --workers 4 --ocr auto --lang chi_sim+eng --strip-repeated-margins
 ```
 
-For a folder of regular prose/forum PDFs, optionally suppress repeated header/footer lines (original lines stay in JSONL):
+Without `-o`, the destination is `~/LocalLibrary/pale-pdf-md/<input name>`. Potential iCloud locations (Desktop, Documents, Mobile Documents) are conservatively blocked unless `--allow-cloud-output` is supplied; this is not a universal sync detector. Use separate source and destination folders. Never run concurrent invocations against one library. Existing output is reused only when source hash, version, extraction options and artifacts match. A mismatch is refused; use a new directory. Legacy positional convert syntax is supported. Individual file failures are reported with a nonzero exit status. Completed documents are not overwritten. `--quiet` suppresses per-page heartbeat, not completion records.
 
-```sh
-pale-pdf-md '/path/to/PDF Library' -o '/path/to/Markdown Library clean' --workers 4 --strip-repeated-margins
-```
-
-Optional local OCR for suspect-encoding and image-only pages. Install language data first; initial installation requires internet, conversion does not:
-
-```sh
-brew install tesseract tesseract-lang
-tesseract --list-langs
-pale-pdf-md '/path/to/PDF Library' -o '/path/to/Markdown Library OCR' --workers 2 --ocr auto --lang chi_sim+eng
-```
-
-OCR text is explicitly unverified and the original text layer and visual snapshot remain. OCR does not reliably detect all garbling. For tables, poetry, code or complex layouts use `--profile literal` (preserves extracted lines, not full layout). For ordinary prose, default `prose` uses conservative geometry-based paragraph heuristics. Read original PDFs for exact quotations and complex formulae.
+Default `--assets text` stores no permanent PNG files. OCR uses a temporary raster, removed after recognition. `--assets full` explicitly opts into full page screenshots and may consume very large disk space. Original PDFs remain necessary for omitted visual information. `--min-free-gib 5` (default) is a periodic free-space guard, not a hard quota or guarantee; concurrent writers and large pages can consume additional space. `--profile literal` preserves extracted line breaks, not exact layout. `--strip-repeated-margins` removes likely repetitive margins from Markdown but preserves them in canonical records.
 
 ## Output
 
@@ -43,42 +34,40 @@ Markdown Library/
   original-subfolder/
     original-name.pdf/
       original-name.md
-      pages.jsonl
+      pages.jsonl.gz
       manifest.json
-      assets/page-000001.png
   batch-report-....json
 ```
 
-`original-name.md` is readable in Obsidian with standard relative image links. `pages.jsonl` stores ordered source text lines, bounding boxes, source block IDs, removed margins, review flags and optional OCR. `manifest.json` stores source SHA-256, physical page count, configuration, review list, outline, and output file checksums. Page headings use 1-based physical page numbers; no assumption that printed page labels match. Each document is staged before installation. Existing conversions are reused only if source hash, options, and output hashes match; mismatches fail without overwriting. To change options or regenerate edited notes, use a new output directory. Keep original PDFs separately. Batch continues after individual conversion failures and returns nonzero if any fail. Keep review flags visible through the manifest; success does not certify text fidelity.
+Compressed JSONL records preserve ordered native lines, bounding boxes, source block IDs, removed margins, flags and OCR candidates. The manifest stores source SHA-256, configuration, physical page count, statistics, outline, and artifact hashes. OCR candidates are explicitly unverified; native text is preserved separately. Page headings use 1-based physical PDF pages rather than printed labels. Optional full screenshots are stored under `assets/`. Each document uses staging before installation. Source PDFs are never intentionally changed.
 
-## Design and limits
+## Verify existing libraries (including compact export v0.1)
 
-- PyMuPDF performs local coordinate-based native text extraction and rasterization. Its AGPL license informs this project's AGPL-3.0-only licensing.
-- Tesseract is an optional separate executable. The tool does not require OCR for native text; uncertain OCR is supplemental rather than replacing source text.
-- Page snapshots preserve visual context for raster/vector content or detected layout/encoding errors. They are page images, not reconstructed tables or LaTeX. Some flags are false positives and some errors are undetectable. Formula conversion, exact multi-column reconstruction, link-annotation recovery, full cross-page paragraph joining and deeply nested forum quote parsing are not implemented in v0.1. Paragraph boundaries are heuristic; PDF page boundaries stay explicit. Original line extraction can itself be wrong.
-- Default processing uses no network or AI. Treat PDFs as untrusted: update dependencies for security, run as a normal user, not root, and don't run concurrent invocations against the same output folder. Process isolation is not a security sandbox. Page images can require substantial disk space; DPI is configurable. Use a dedicated empty destination, not a live vault. No deletion of source files or automatic publishing.
-- Keep private PDFs, Markdown, raw text, snapshots and reports **outside this code repository**. `.gitignore` is not a security boundary. Only publish source code, synthetic tests and docs. Review `git status` and `git ls-files` before pushing.
+```sh
+pale-pdf-md verify '/path/to/Markdown Library' --pdf-root '/path/to/PDF Library' --expected 301
+pale-pdf-md report '/path/to/Markdown Library'
+pale-pdf-md inspect '/path/to/Markdown Library/example.pdf'
+```
 
-## Upstream references
+Verify works without the deleted old conversion directory. It checks artifact hashes, decompressed legacy raw-data hash, sequential page records, Markdown physical page headings, and (with `--pdf-root`) PDF inventory, hashes and page counts. Without the PDF root, only output integrity is checked. It does not certify recognition accuracy or authorial fidelity. Manifests are local checksums, not signed attestations. `report` aggregates manifest statistics, not an integrity check.
 
-- [PyMuPDF](https://github.com/pymupdf/PyMuPDF) — native extraction and rendering.
-- [Tesseract](https://github.com/tesseract-ocr/tesseract) — optional local OCR.
-- [pdfplumber](https://github.com/jsvine/pdfplumber), [Docling](https://github.com/docling-project/docling), [pypdfium2](https://github.com/pypdfium2-team/pypdfium2) — alternatives considered; not runtime dependencies. Docling is a candidate for future complex layout/academic document support.
+## Quality audit and re-render
 
-## Development
+```sh
+pale-pdf-md audit '/path/to/Markdown Library' --pdf-root '/path/to/PDF Library' -o "$HOME/LocalLibrary/PDF Audit" --per-group 24 --seed 2026
+pale-pdf-md render '/path/to/Markdown Library/example.pdf' -o "$HOME/LocalLibrary/example-rendered.md" --profile literal
+```
 
-Run `python -m pytest -q`. CI tests Python 3.11/3.12 on Linux and macOS. Tests generate synthetic PDFs, never use private documents. The conversion code is original and uses upstream libraries via their public interfaces. License: AGPL-3.0-only (see LICENSE). No upstream endorsement is implied.
+Audit selects up to N pages per mutually exclusive category (native, OCR, suspect encoding, visual/layout, other review) using reproducible reservoir sampling; sparse groups can yield fewer samples. The selected documents are verified before page images are rendered. `INDEX.md`, page images, Markdown excerpts, and raw page records support manual comparison. This is a diagnostic sample, not a statistical accuracy estimate. Audit output contains private source text: never commit it. For v0.1 full-snapshot inputs the Markdown excerpt may refer to images in the original library; the audit page PNG is the comparison reference.
 
-### Experimental text-first export of v0.1.0 libraries
+Render reads existing compressed records, retains recorded margin-removal decisions, and creates a separate Markdown file without re-running OCR or changing the library. It omits page images. It is not byte-identical to the original Markdown. Existing output files are refused.
 
-`python tools/compact_export.py OLD_LIBRARY ORIGINAL_PDF_LIBRARY NEW_LIBRARY --expected N`
-creates a separate derivative library without copying generated page screenshots.
-It checks each original PDF, Markdown and JSONL against the original manifest,
-keeps OCR candidates and review comments, replaces generated screenshot embeds
-with comments, and stores losslessly compressed JSONL plus the original manifest
-and a new export manifest. The original PDF remains necessary to inspect any
-omitted visual content. No input is deleted. This is not a converter-cache format;
-do not run the v0.1.0 converter against the new directory. Verify the export and
-original PDFs before considering removal of the old library. Reruns verify and
-skip existing exports; edited outputs are refused. Use an output directory
-outside both inputs and cloud-synced locations.
+The older migration tool remains available: `python tools/compact_export.py OLD_LIBRARY ORIGINAL_PDF_LIBRARY NEW_LIBRARY --expected N`. It only accepts v0.1.0 manifests and never deletes inputs. Do not convert again against an existing compact library; use verify and render instead.
+
+## Limits and development
+
+File-level parallelism is retained; progress heartbeats appear during the extraction loop, not during a blocked OCR subprocess or the margin pre-pass. Page-level OCR scheduling and checkpoint/resume, cross-page joining, precise tables and LaTeX, and smart illustration extraction are not implemented. The heuristic reading order, encoding detection, and paragraph reconstruction are imperfect. Check original PDFs before quoting or drawing conclusions. Keep originals separate. Treat PDFs as untrusted and run without elevated privileges. Process isolation is not a security sandbox.
+
+PyMuPDF ([upstream](https://github.com/pymupdf/PyMuPDF)) is the extraction/rendering engine; [Tesseract](https://github.com/tesseract-ocr/tesseract) is optional OCR. Alternatives considered: [pdfplumber](https://github.com/jsvine/pdfplumber), [Docling](https://github.com/docling-project/docling), [pypdfium2](https://github.com/pypdfium2-team/pypdfium2). The AGPL-3.0-only license is compatible with the open-source PyMuPDF distribution. No upstream endorsement implied.
+
+Run `python -m pytest -q`. CI covers macOS/Linux and Python 3.11/3.12 when published. Tests use synthetic documents only. Keep all private source and output files outside the repository; inspect `git ls-files` and the full history before publishing. `.gitignore` is not a privacy boundary. No automatic publishing.

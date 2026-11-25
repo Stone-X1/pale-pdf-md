@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass, asdict
+import gzip
 import hashlib
+import sys
 import json
 from pathlib import Path
 import re
@@ -32,6 +34,9 @@ class Options:
     lang: str = 'chi_sim+eng'
     dpi: int = 180
     margins: bool = False
+    assets: str = "text"
+    min_free_gib: float = 5.0
+    progress: bool = False
 
 @dataclass
 class Line:
@@ -170,13 +175,13 @@ def ocr_page(image: Path, lang: str) -> str:
 def artifacts_valid(dest: Path, manifest: dict) -> bool:
     try:
         files=manifest['artifacts']
-        return bool(files) and all((dest/p).is_file() and not (dest/p).is_symlink() and digest(dest/p)==h for p,h in files.items() if not Path(p).is_absolute() and '..' not in Path(p).parts) and all(not Path(p).is_absolute() and '..' not in Path(p).parts for p in files) and manifest['markdown'] in files and 'pages.jsonl' in files
+        return bool(files) and all((dest/p).is_file() and not (dest/p).is_symlink() and digest(dest/p)==h for p,h in files.items() if not Path(p).is_absolute() and '..' not in Path(p).parts) and all(not Path(p).is_absolute() and '..' not in Path(p).parts for p in files) and manifest['markdown'] in files and ('pages.jsonl' in files or 'pages.jsonl.gz' in files)
     except (OSError,KeyError,TypeError): return False
 
 
 def convert(source: Path, dest: Path, opts: Options) -> dict:
     start=time.monotonic(); source_hash=digest(source)
-    config={'version':__version__,'pymupdf':fitz.VersionBind,'options':asdict(opts)}
+    config={'version':__version__,'pymupdf':fitz.VersionBind,'options':{k:v for k,v in asdict(opts).items() if k not in ('progress','min_free_gib')}}
     if dest.exists() or dest.is_symlink():
         if dest.is_symlink(): raise RuntimeError('output symlink refused')
         try: old=json.loads((dest/'manifest.json').read_text())
@@ -185,6 +190,7 @@ def convert(source: Path, dest: Path, opts: Options) -> dict:
             return {'status':'skipped','pages':old['pages'],'review_pages':len(old['review']), 'seconds':round(time.monotonic()-start,2),**old['statistics']}
         raise RuntimeError('existing output differs or is damaged; choose a new output directory')
     dest.parent.mkdir(parents=True,exist_ok=True)
+    check_space(dest.parent, opts.min_free_gib)
     stage=Path(tempfile.mkdtemp(prefix='.pale-stage-',dir=dest.parent))
     try:
         with fitz.open(source) as doc:
@@ -194,17 +200,23 @@ def convert(source: Path, dest: Path, opts: Options) -> dict:
             if opts.margins:
                 for pg in doc:
                     repeats.update(set(k for l in page_lines(pg) if (k:=margin_key(l,pg.rect.height))))
-            review=[]; stats=Counter(); toc=doc.get_toc(); assets=stage/'assets'; assets.mkdir()
+            review=[]; stats=Counter(); toc=doc.get_toc(); assets=stage/'assets'
+            if opts.assets=='full': assets.mkdir()
+            last_progress=time.monotonic()
             markdown_name=source.stem+'.md'
-            with (stage/markdown_name).open('w',encoding='utf-8') as md, (stage/'pages.jsonl').open('w',encoding='utf-8') as raw:
+            with (stage/markdown_name).open('w',encoding='utf-8') as md, gzip.open(stage/'pages.jsonl.gz','wt',encoding='utf-8',compresslevel=6) as raw:
                 md.write('# '+escape_md(source.stem)+'\n\n')
-                md.write('<!-- Converted source; physical PDF pages are 1-based. See manifest.json and pages.jsonl. -->\n\n')
+                md.write('<!-- Converted source; physical PDF pages are 1-based. See manifest.json and pages.jsonl.gz. -->\n\n')
                 if toc:
                     md.write('## PDF outline\n\n')
                     for level,title,p in toc:
                         if 1<=p<=len(doc): md.write('  '*(max(0,level-1))+'- '+escape_md(title)+f' ([p. {p}](#pdf-page-{p:06d}))\n')
                     md.write('\n')
                 for idx,pg in enumerate(doc,1):
+                    if idx==1 or idx%32==0: check_space(stage, opts.min_free_gib)
+                    if opts.progress and (idx==1 or time.monotonic()-last_progress>=10):
+                        print(f'Page {idx}/{len(doc)}: {source.name}',file=sys.stderr,flush=True)
+                        last_progress=time.monotonic()
                     lines=page_lines(pg); images=len(pg.get_image_info()); drawings=len(pg.get_drawings())
                     flags=issues(lines,images,drawings,pg.rect.width)
                     removed=[]; kept=[]
@@ -218,23 +230,29 @@ def convert(source: Path, dest: Path, opts: Options) -> dict:
                     # Preserve source visuals by page snapshot; vector linework may be diagrams.
                     visual=bool(images or drawings or flags and flags!=['blank_or_unextractable'])
                     image=None
-                    if visual:
-                        image=assets/f'page-{idx:06d}.png'
+                    needs_ocr=opts.ocr=='auto' and ('suspect_encoding' in flags or 'image_or_vector_only' in flags)
+                    if (visual and opts.assets=='full') or needs_ocr:
+                        check_space(stage, opts.min_free_gib)
+                        image=(assets/f'page-{idx:06d}.png') if opts.assets=='full' else stage/'.ocr-temp.png'
                         pg.get_pixmap(dpi=opts.dpi,alpha=False).save(str(image))
-                        stats['snapshots']+=1
+                        if opts.assets=='full': stats['snapshots']+=1
                     recognized=None
-                    if opts.ocr=='auto' and image and ('suspect_encoding' in flags or 'image_or_vector_only' in flags):
+                    if needs_ocr:
                         try:
                             recognized=ocr_page(image,opts.lang)
-                            if recognized: flags.append('ocr_unverified'); stats['ocr_pages']+=1
-                            else: flags.append('ocr_empty')
-                        except (RuntimeError,OSError,subprocess.TimeoutExpired): flags.append('ocr_failed')
+                            if recognized: flags.append('ocr_unverified'); stats['ocr_pages']+=1; stats['ocr_characters']+=len(recognized)
+                            else: flags.append('ocr_empty'); stats['ocr_empty_pages']+=1
+                        except (RuntimeError,OSError,subprocess.TimeoutExpired):
+                            flags.append('ocr_failed'); stats['ocr_failed_pages']+=1
+                        finally:
+                            if opts.assets=='text': image.unlink(missing_ok=True); image=None
                     if images or drawings: stats['visual_pages']+=1
                     if flags: review.append({'page':idx,'flags':flags})
                     raw.write(json.dumps({'page':idx,'lines':[asdict(l) for l in lines],'removed_margins':removed,'flags':flags,'images':images,'drawings':drawings,'ocr_text':recognized},ensure_ascii=False)+'\n')
                     md.write(f'## PDF page {idx:06d}\n\n')
                     if flags: md.write('<!-- REVIEW: '+', '.join(flags)+' -->\n\n')
                     if image: md.write(f'![Source page {idx}](assets/{image.name})\n\n')
+                    elif visual: md.write(f'<!-- Source page {idx} image omitted in text-first export; see original PDF. -->\n\n'); stats['omitted_snapshots']+=1
                     if recognized:
                         md.write('### Unverified OCR candidate\n\n'+ '\n\n'.join(escape_md(t) for t in recognized.splitlines() if t.strip())+'\n\n### Original text layer\n\n')
                     content=reflow(kept,opts.profile=='literal' or any(x in flags for x in ('possible_columns_or_table','overlapping_text','rotated_text','suspect_encoding')))
@@ -242,7 +260,8 @@ def convert(source: Path, dest: Path, opts: Options) -> dict:
                     stats['text_lines']+=len(lines); stats['characters']+=sum(len(l.text) for l in lines)
             n=len(doc)
         if digest(source)!=source_hash: raise RuntimeError('source changed during conversion')
-        manifest={'source_name':source.name,'markdown':markdown_name,'source_sha256':source_hash,'config':config,'pages':n,'statistics':dict(stats),'review':review,'outline':toc,'artifacts':{str(p.relative_to(stage)):digest(p) for p in sorted(stage.rglob('*')) if p.is_file()}}
+        check_space(stage, opts.min_free_gib)
+        manifest={'format':'pale-native-2','source_name':source.name,'markdown':markdown_name,'source_sha256':source_hash,'config':config,'pages':n,'statistics':dict(stats),'review':review,'outline':toc,'artifacts':{str(p.relative_to(stage)):digest(p) for p in sorted(stage.rglob('*')) if p.is_file()}}
         dump(stage/'manifest.json',manifest)
         # Same-directory staging, no replacement of completed nonempty directories.
         if dest.exists() or dest.is_symlink(): raise RuntimeError('output appeared during conversion')
@@ -267,9 +286,24 @@ def discover(source: Path, output: Path):
     return [(p,p.relative_to(source)) for p in sorted(source.rglob('*')) if p.is_file() and not p.is_symlink() and p.suffix.lower()=='.pdf']
 
 
+def check_space(path, minimum):
+    if shutil.disk_usage(path).free < minimum*1024**3:
+        raise RuntimeError(f'Free disk space below {minimum:g} GiB; stop and free space before retrying')
+
+
 def main(argv=None):
+    argv=list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] in ('verify','audit','scan','render','report','inspect'):
+        from .library import dispatch
+        return dispatch(argv)
+    if argv and argv[0]=='convert': argv=argv[1:]
     parser=argparse.ArgumentParser(description=__doc__ or 'Local PDF to Markdown batch conversion')
-    parser.add_argument('source',type=Path); parser.add_argument('-o','--output',type=Path,required=True)
+    parser.add_argument('source',type=Path); parser.add_argument('-o','--output',type=Path)
+    parser.epilog='Commands: convert, verify, audit, scan, render, report, inspect (use COMMAND --help). Legacy positional conversion syntax remains supported.'
+    parser.add_argument('--assets',choices=['text','full'],default='text')
+    parser.add_argument('--min-free-gib',type=float,default=5)
+    parser.add_argument('--allow-cloud-output',action='store_true')
+    parser.add_argument('--quiet',action='store_true')
     parser.add_argument('--profile',choices=['prose','literal'],default='prose')
     parser.add_argument('--ocr',choices=['off','auto'],default='off'); parser.add_argument('--lang',default='chi_sim+eng')
     parser.add_argument('--dpi',type=int,default=180); parser.add_argument('--workers',type=int,default=2)
@@ -277,12 +311,15 @@ def main(argv=None):
     args=parser.parse_args(argv)
     if not 72<=args.dpi<=300 or not 1<=args.workers<=16: parser.error('dpi 72–300; workers 1–16')
     if args.ocr=='auto' and not shutil.which('tesseract'): parser.error('install Tesseract first (brew install tesseract tesseract-lang)')
-    source=args.source.expanduser().resolve(); output=args.output.expanduser().resolve()
+    source=args.source.expanduser().resolve(); output=(args.output or (Path.home()/'LocalLibrary'/'pale-pdf-md'/source.name)).expanduser().resolve()
+    if not 0<=args.min_free_gib<=100000: parser.error('invalid disk reserve')
+    if not args.allow_cloud_output and any(output.is_relative_to(p.resolve()) for p in (Path.home()/'Documents',Path.home()/'Desktop',Path.home()/'Library'/'Mobile Documents')): parser.error('potential iCloud output; choose ~/LocalLibrary or explicitly pass --allow-cloud-output')
+    if source.is_dir() and source.is_relative_to(output): parser.error('output must be disjoint from input')
     try: files=discover(source,output)
     except ValueError as e: parser.error(str(e))
     if not files: parser.error('no PDF files found')
     output.mkdir(parents=True,exist_ok=True)
-    opts=Options(args.profile,args.ocr,args.lang,args.dpi,args.strip_repeated_margins)
+    opts=Options(args.profile,args.ocr,args.lang,args.dpi,args.strip_repeated_margins,args.assets,args.min_free_gib,not args.quiet)
     jobs=[]; names=set()
     for p,rel in files:
         # Preserve original name including .pdf to prevent stem collisions.
@@ -293,12 +330,14 @@ def main(argv=None):
         if any(x.is_symlink() for x in [dest,*dest.parents] if x!=output.parent): parser.error('output symlink refused')
         jobs.append((p,dest,opts,str(rel)))
     results=[]; start=time.monotonic()
+    def completed(r):
+        results.append(r); print(f'[{len(results)}/{len(jobs)}] '+json.dumps(r,ensure_ascii=False),flush=True)
     if args.workers==1:
         for j in jobs:
-            r=job(j); results.append(r); print(json.dumps(r,ensure_ascii=False),flush=True)
+            completed(job(j))
     else:
         with ProcessPoolExecutor(max_workers=args.workers) as pool:
-            for r in pool.map(job,jobs): results.append(r); print(json.dumps(r,ensure_ascii=False),flush=True)
+            for future in as_completed([pool.submit(job,j) for j in jobs]): completed(future.result())
     summary={'results':results,'total_files':len(results),'pages':sum(r.get('pages',0) for r in results),'failed':sum(r['status']=='failed' for r in results),'review_pages':sum(r.get('review_pages',0) for r in results),'seconds':round(time.monotonic()-start,2)}
     # Keep per-run reports, never overwrite a previous report.
     report=output/f'batch-report-{time.time_ns()}.json'; dump(report,summary)
