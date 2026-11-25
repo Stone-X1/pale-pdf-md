@@ -128,3 +128,16 @@ encodings, OCR mistakes, or lost glyphs.
 Run `pale-pdf-md quality-audit LIBRARY --pdf-root PDF_ROOT -o NEW_LOCAL_DIR --expected 301 --per-group 6 --limit 72 --seed 2026` on a native, compact or encoding-repaired library. Replace the example document count with your own. Output must be new, outside the library, PDF source and potentially synced Desktop/Documents/iCloud directories. The command reads existing records, checks their hashes and current Markdown hashes, and does not run OCR or rewrite either input. Original PDF hashes and full document verification are checked for sampled documents; use `verify` separately for all originals.
 
 `report.json` separates the historical `other_suspect` population (exactly the encoding-repair detector's logic) from additional signals, including C1 controls, empty native text and layout/OCR flags. Known shifted-CJK candidates and applied repairs are counted separately. `legacy_primary_counts` are mutually exclusive; `signal_counts_including_overlaps` can double-count pages. `legacy_signature_counts` groups matching sets of signals, not proven common causes. Marker-only pages can be legitimate Greek or Latin text. `partial_shift_signature` is only a line-level hypothesis, never an automatic repair. Script ranges are approximate diagnostics, not language identification. `findings.jsonl` provides page-level counts and source references without reproducing complete text. `INDEX.md` links original images, current Markdown and raw records for bounded, seeded, document-diverse samples. Samples are diagnostic, not an accuracy estimate. No unknown mapping is automatically applied. Audit outputs contain private source excerpts; do not publish them with the tool.
+
+### Expanded encoding diagnostics (experimental)
+
+`pale-pdf-md extended-encoding-review LIBRARY --pdf-root PDFS -o NEW_REVIEW_DIR --expected N`
+
+Expands the observed shifted-font hypothesis to additional punctuation and ASCII
+characters. It scans immutable page records, excludes old recovery candidates,
+and exports a bounded, seeded sample of original page images, candidate text,
+current Markdown and raw records. It does not change either input, rerun OCR,
+or certify a candidate. Whitespace and glyphs lost during extraction cannot be
+reconstructed reliably from these records alone. The existing v1 repair policy
+and its verification remain unchanged. Do not treat the extended mapping as a
+universal decoder for legitimate multilingual documents.
