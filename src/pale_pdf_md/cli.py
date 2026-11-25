@@ -293,6 +293,16 @@ def check_space(path, minimum):
 
 def main(argv=None):
     argv=list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0]=='encoding-scan':
+        from .encoding import scan
+        p=argparse.ArgumentParser(prog='pale-pdf-md encoding-scan')
+        p.add_argument('path',type=Path); p.add_argument('-o','--output',type=Path,required=True); p.add_argument('--expected',type=int)
+        a=p.parse_args(argv[1:])
+        try:
+            r=scan(a.path.expanduser().resolve(),a.output.expanduser().resolve(),a.expected)
+            print(json.dumps({k:v for k,v in r.items() if k!='affected_documents'},ensure_ascii=False,indent=2)); return 0
+        except (OSError,ValueError,KeyError,TypeError,RuntimeError,EOFError) as e:
+            print(f'Error: {e}',file=sys.stderr); return 1
     if argv and argv[0] in ('verify','audit','scan','render','report','inspect'):
         from .library import dispatch
         return dispatch(argv)

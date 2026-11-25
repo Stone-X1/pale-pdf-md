@@ -71,3 +71,9 @@ File-level parallelism is retained; progress heartbeats appear during the extrac
 PyMuPDF ([upstream](https://github.com/pymupdf/PyMuPDF)) is the extraction/rendering engine; [Tesseract](https://github.com/tesseract-ocr/tesseract) is optional OCR. Alternatives considered: [pdfplumber](https://github.com/jsvine/pdfplumber), [Docling](https://github.com/docling-project/docling), [pypdfium2](https://github.com/pypdfium2-team/pypdfium2). The AGPL-3.0-only license is compatible with the open-source PyMuPDF distribution. No upstream endorsement implied.
 
 Run `python -m pytest -q`. CI covers macOS/Linux and Python 3.11/3.12 when published. Tests use synthetic documents only. Keep all private source and output files outside the repository; inspect `git ls-files` and the full history before publishing. `.gitignore` is not a privacy boundary. No automatic publishing.
+
+### Diagnostic encoding scan (experimental)
+
+`pale-pdf-md encoding-scan LIBRARY -o NEW_REPORT_DIRECTORY --expected 301`
+
+Reads existing page records (native or compact), verifies their artifact hashes and page sequence, and reports candidates for the observed CJK +0x49CA mapping with explicit digit/punctuation mappings. Other signature/control-character findings are marked separately. `findings.jsonl` lists all flagged page locations; `PREVIEW.md` contains a bounded sample of candidate decoded text for comparison with the original PDFs. No OCR or source mutation occurs. The output is private research material; do not commit it. This is a diagnostic, not a comprehensive detector or an automatic repair. Mixed encodings and unrecognized mappings require independent review.
