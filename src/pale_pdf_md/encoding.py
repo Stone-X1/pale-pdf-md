@@ -6,6 +6,7 @@ from pathlib import Path
 import json
 import re
 import tempfile
+import unicodedata
 
 SHIFT = 0x49CA
 PUNCT = dict(zip('θȾȽćĈ', '，。、“”'))
@@ -47,7 +48,7 @@ def candidate(lines):
 
 
 def suspect(lines):
-    return any(BAD_CONTROL.search(l['text']) for l in lines) or sum(len(MARKERS.findall(l['text'])) for l in lines)>=3
+    return any(BAD_CONTROL.search(l['text']) or '\ufffd' in l['text'] or any(unicodedata.category(c)=='Co' for c in l['text']) for l in lines) or sum(len(MARKERS.findall(l['text'])) for l in lines)>=3
 
 
 def scan(root, out, expected=None):
@@ -68,7 +69,7 @@ def scan(root, out, expected=None):
                 for count,r in enumerate(records(doc,raw),1):
                     require(r['page']==count,'Page sequence mismatch')
                     lines=r['lines']; counts['pages']+=1
-                    if not suspect(lines): continue
+                    if not suspect(lines) and 'suspect_encoding' not in r['flags']: continue
                     decoded=candidate(lines)
                     kind='shift_candidate' if decoded else 'other_suspect'
                     counts[kind]+=1

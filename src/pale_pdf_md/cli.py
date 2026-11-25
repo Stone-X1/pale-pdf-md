@@ -109,8 +109,12 @@ def issues(lines: list[Line], images: int, drawings: int, width: float) -> list[
     result = []
     if not lines:
         result.append('image_or_vector_only' if images or drawings else 'blank_or_unextractable')
-    if any('\ufffd' in l.text or any(unicodedata.category(c)=='Co' for c in l.text) or GARBLED.fullmatch(l.text) and len(set(l.text)) > 12 for l in lines):
+    from .encoding import BAD_CONTROL, candidate
+    if any(BAD_CONTROL.search(l.text) or '\ufffd' in l.text or any(unicodedata.category(c)=='Co' for c in l.text) or GARBLED.fullmatch(l.text) and len(set(l.text)) > 12 for l in lines):
         result.append('suspect_encoding')
+    if candidate([{'text':l.text} for l in lines]) is not None:
+        if 'suspect_encoding' not in result: result.append('suspect_encoding')
+        result.append('shift_encoding_candidate')
     if any(l.rotated for l in lines): result.append('rotated_text')
     if any(a.y0 < b.y1-4 and b.y0 < a.y1-4 and a.x0 < b.x1-4 and b.x0 < a.x1-4 for a,b in zip(lines,lines[1:])):
         result.append('overlapping_text')
@@ -181,7 +185,7 @@ def artifacts_valid(dest: Path, manifest: dict) -> bool:
 
 def convert(source: Path, dest: Path, opts: Options) -> dict:
     start=time.monotonic(); source_hash=digest(source)
-    config={'version':__version__,'pymupdf':fitz.VersionBind,'options':{k:v for k,v in asdict(opts).items() if k not in ('progress','min_free_gib')}}
+    config={'version':__version__,'pymupdf':fitz.VersionBind,'encoding_detector':'shifted-cjk-49ca-v1','options':{k:v for k,v in asdict(opts).items() if k not in ('progress','min_free_gib')}}
     if dest.exists() or dest.is_symlink():
         if dest.is_symlink(): raise RuntimeError('output symlink refused')
         try: old=json.loads((dest/'manifest.json').read_text())
@@ -293,6 +297,27 @@ def check_space(path, minimum):
 
 def main(argv=None):
     argv=list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0]=='encoding-review':
+        from .repair import review_candidates
+        p=argparse.ArgumentParser(prog='pale-pdf-md encoding-review')
+        p.add_argument('path',type=Path); p.add_argument('--pdf-root',type=Path,required=True); p.add_argument('-o','--output',type=Path,required=True); p.add_argument('--limit',type=int,default=40); p.add_argument('--seed',type=int,default=2026)
+        a=p.parse_args(argv[1:])
+        try:
+            r=review_candidates(a.path.expanduser().resolve(),a.pdf_root.expanduser().resolve(),a.output.expanduser().resolve(),a.limit,a.seed)
+            print(json.dumps({k:v for k,v in r.items() if k not in ('samples','affected_documents')},ensure_ascii=False,indent=2)); return 0
+        except (OSError,ValueError,KeyError,TypeError,RuntimeError,EOFError) as e:
+            print(f'Error: {e}',file=sys.stderr); return 1
+    if argv and argv[0]=='encoding-repair':
+        from .repair import repair_library
+        p=argparse.ArgumentParser(prog='pale-pdf-md encoding-repair')
+        p.add_argument('path',type=Path); p.add_argument('--pdf-root',type=Path,required=True); p.add_argument('-o','--output',type=Path,required=True); p.add_argument('--expected',type=int)
+        group=p.add_mutually_exclusive_group(required=True); group.add_argument('--apply-candidates',action='store_true'); group.add_argument('--approve-document',action='append',default=[])
+        a=p.parse_args(argv[1:])
+        try:
+            r=repair_library(a.path.expanduser().resolve(),a.pdf_root.expanduser().resolve(),a.output.expanduser().resolve(),a.expected,a.apply_candidates,a.approve_document)
+            print(json.dumps({k:v for k,v in r.items() if k!='results'},ensure_ascii=False,indent=2)); return 0
+        except (OSError,ValueError,KeyError,TypeError,RuntimeError,EOFError,StopIteration) as e:
+            print(f'Error: {e}',file=sys.stderr); return 1
     if argv and argv[0]=='encoding-scan':
         from .encoding import scan
         p=argparse.ArgumentParser(prog='pale-pdf-md encoding-scan')

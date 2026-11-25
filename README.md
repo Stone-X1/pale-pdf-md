@@ -77,3 +77,48 @@ Run `python -m pytest -q`. CI covers macOS/Linux and Python 3.11/3.12 when publi
 `pale-pdf-md encoding-scan LIBRARY -o NEW_REPORT_DIRECTORY --expected 301`
 
 Reads existing page records (native or compact), verifies their artifact hashes and page sequence, and reports candidates for the observed CJK +0x49CA mapping with explicit digit/punctuation mappings. Other signature/control-character findings are marked separately. `findings.jsonl` lists all flagged page locations; `PREVIEW.md` contains a bounded sample of candidate decoded text for comparison with the original PDFs. No OCR or source mutation occurs. The output is private research material; do not commit it. This is a diagnostic, not a comprehensive detector or an automatic repair. Mixed encodings and unrecognized mappings require independent review.
+
+### Encoding recovery (experimental)
+
+Some PDFs render correctly but expose a consistently shifted Unicode text layer.
+The `shifted-cjk-49ca-v1` detector tests one observed mapping, not a general
+Chinese encoding detector. It does not use a language model or OCR to infer text.
+Detection is heuristic: a match is a candidate, never proof of accuracy. The
+conversion engine now also flags matching signatures and unexpected control
+characters; it does not automatically apply the recovery in normal conversion.
+
+For an existing **text-first** library, without rerunning PDF extraction or OCR:
+
+```sh
+pale-pdf-md encoding-scan /path/library -o /path/encoding-audit --expected 301
+pale-pdf-md encoding-review /path/library --pdf-root /path/pdfs \
+  -o /path/encoding-review --limit 40 --seed 2026
+```
+
+Review the sampled original PDF images and corresponding recovered Markdown
+listed in `INDEX.md`. Sampling prioritizes coverage across documents, then
+additional pages within documents; it is not a global accuracy estimate. Some
+documents may not be represented. Other suspected encoding failures require
+separate investigation. Only after reviewing the candidates, explicitly choose
+one or more `--approve-document relative/name.pdf` options, or use
+`--apply-candidates` to accept the heuristic for every matching page:
+
+```sh
+pale-pdf-md encoding-repair /path/library --pdf-root /path/pdfs \
+  -o /path/repaired-library --expected 301 --apply-candidates
+pale-pdf-md verify /path/repaired-library --pdf-root /path/pdfs --expected 301
+```
+
+The destination must be new and disjoint from both inputs, outside likely iCloud
+locations. It needs space for another text-first library and a 5 GiB reserve.
+The exporter preserves the original compressed page records (including OCR),
+original PDF hashes, parent manifests and per-page repair logs. Only matching,
+explicitly selected pages are replaced; other Markdown sections are copied
+unchanged. The original input library is never modified or deleted. Output
+`encoding-repair-report.json` distinguishes candidates, applied pages and other
+suspects. Verification checks hashes, page order, ancestry, and replay of
+repaired candidate sections, not whether the PDF visually agrees. Re-rendering
+retains applied candidates. For new input PDFs, use normal `convert` first.
+Repeated repair exports must start from the original library, not a previously
+repaired export. The current feature does not fix arbitrary font maps, mixed
+encodings, OCR mistakes, or lost glyphs.

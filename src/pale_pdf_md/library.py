@@ -68,7 +68,9 @@ def metadata(root, doc, standalone=False):
     require(isinstance(m['pages'],int) and m['pages']>0,'Invalid page count')
     require(name in artifacts and ('pages.jsonl.gz' in artifacts or 'pages.jsonl' in artifacts),'Missing required artifact')
     raw='pages.jsonl.gz' if 'pages.jsonl.gz' in artifacts else 'pages.jsonl'
-    require(all(n in (name,raw,'source-manifest.json') or (not compact and re.fullmatch(r'assets/page-\d{6,}\.png',n)) for n in artifacts),'Unexpected artifact path')
+    extra={'repair-parent.json','repair-log.jsonl'} if not compact and m.get('encoding_repair') else set()
+    require(not extra or extra <= artifacts.keys(),'Missing repair evidence')
+    require(all(n in (name,raw,'source-manifest.json') or n in extra or (not compact and re.fullmatch(r'assets/page-\d{6,}\.png',n)) for n in artifacts),'Unexpected artifact path')
     return m,outer,artifacts,raw,rel
 
 
@@ -95,6 +97,9 @@ def verify_one(root, doc, pdf_root):
             if hit:=PAGE.fullmatch(line):
                 headings+=1; require(int(hit[1])==headings,'Markdown page sequence differs')
     require(headings==actual,'Markdown page count differs')
+    if m.get('encoding_repair'):
+        from .repair import verify_repair
+        verify_repair(doc,m)
     if pdf_root is not None:
         pdf=safe_path(pdf_root,rel)
         check_hash(pdf,m['source_sha256'])
@@ -179,6 +184,9 @@ def sample_library(root,pdfs,out,per_group,seed):
 def render_document(doc,output,profile):
     m,_,artifacts,raw,_=metadata(doc.parent,doc,standalone=True)
     for n,h in artifacts.items(): check_hash(safe_path(doc,n),h)
+    from .repair import repair_info, repaired_section
+    from .encoding import candidate
+    info, repair_log=repair_info(doc,m)
     require(not output.exists() and not output.is_symlink() and not output.is_relative_to(doc),'Render must use a new file outside source document')
     output.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.render-',dir=output.parent) as tmp:
@@ -193,6 +201,9 @@ def render_document(doc,output,profile):
             count=0
             for count,r in enumerate(records(doc,raw),1):
                 require(r['page']==count,'Invalid page order')
+                if count in repair_log:
+                    decoded=candidate(r['lines']); require(decoded is not None,'Candidate no longer matches')
+                    f.write(repaired_section(r,decoded,profile)); continue
                 flags=r['flags']; removed=Counter(json.dumps(l,sort_keys=True) for l in r['removed_margins']); kept=[]
                 for l in r['lines']:
                     key=json.dumps(l,sort_keys=True)

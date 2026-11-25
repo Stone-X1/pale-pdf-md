@@ -13,3 +13,10 @@
 
 - Initial native text, OCR, full page snapshots, manifests and file-level batch conversion.
 - Experimental compact export added after the initial tag.
+
+### Experimental encoding repair (unreleased)
+- Flag shifted-CJK candidates and suspicious control characters during conversion.
+- Add encoding-review for source-image candidate comparisons and explicit opt-in
+  encoding-repair for independent text-first exports; keep original records.
+- Verify derived repair manifests and replay candidate Markdown; preserve
+  repairs when re-rendering saved records.
