@@ -37,3 +37,12 @@
 - Read untrimmed rawdict characters for exact probed font resources; preserve edge controls and explicit encoded equals signs.
 - Extend visually supported punctuation mapping; reject weak, mixed or unknown pages.
 - Export a separate full candidate library with compressed recovery evidence and independent verification, retaining original compact records.
+
+### Experimental atlas-backed recovery
+
+- Add 46 visually reviewed glyph equivalents, enabled only for matching atlas and
+  probe font-resource groups; ambiguous rules remain unhandled.
+- Preserve v1 decoding and verification; persist the selected v2 character policy
+  in derived manifests and replay it during verification.
+- Test both legacy and atlas exports, compact/native ancestry, exact resource
+  scope, and candidate replay. No changes to default conversion or OCR.

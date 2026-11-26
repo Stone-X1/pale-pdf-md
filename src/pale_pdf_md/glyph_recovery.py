@@ -19,9 +19,52 @@ from .library import documents, metadata, records, safe_path, check_hash, requir
 from .repair import sections, text_hash
 
 METHOD='source-rawdict-shift-v1'
+ATLAS_METHOD='source-rawdict-shift-atlas-v2'
 # Visually observed equivalents. Fullwidth and ellipsis choices are normalization,
 # not a claim that the original Unicode code point can be inferred from pixels.
 MAP=MAPPING | {'έ':'！','Њ':'～','g':'·','Ċ':'…','α':'％','ʌ':'の'}
+
+
+# Visual equivalents, not claims about the exact Unicode of an original author.
+# These are deliberately restricted to atlas groups for the audited font resource.
+# Ambiguous horizontal rules (U+018C and U+0103) are not accepted.
+ATLAS_MAP = {
+    '\u024b':'【', '\u024c':'】', '\u0105':'‘', '\u0106':'’',
+    '\u03ba':'．', '\u03b9':'－', '\u03bb':'／', '\u03b7':'＋',
+    '\u03c9':'＝', '\u03bc':'０', '\u03bd':'１', '\u03be':'２',
+    '\u03bf':'３', '\u03c0':'４', '\u03c1':'５', '\u03c2':'６',
+    '\u03c3':'７', '\u03c4':'８', '\u03c5':'９',
+    '\u0216':'○', '\u0247':'「', '\u0248':'」', '\u0068':'×',
+    '\u0218':'●', '\u0212':'▼', '\u03d0':'Ｄ', '\u0250':'〕',
+    '\u03dc':'Ｐ', '\u010b':'‰', '\u024f':'〔', '\u0147':'∶',
+    '\u03e7':'［', '\u03e9':'］', '\u012f':'↓', '\u0345':'㎡',
+    '\u015a':'①', '\u03d2':'Ｆ', '\u020f':'□', '\u03df':'Ｓ',
+    '\u0111':'℃', '\u012e':'→', '\u03e4':'Ｘ', '\u03d5':'Ｉ',
+    '\u03cf':'Ｃ', '\u0065':'°', '\u024a':'』',
+}
+
+
+def atlas_maps(atlas,targets):
+    report=read_json(atlas/'report.json')
+    require(report['schema']=='pale-glyph-atlas-1','Wrong atlas schema')
+    maps={rel:set() for rel in targets}
+    for group in report['groups']:
+        rel=group['source']
+        require(rel in targets and group['font']==targets[rel],'Atlas font or source mismatch')
+        cp=group['codepoint']
+        require(cp.startswith('U+') and 4<=len(cp[2:])<=6,'Invalid code point')
+        char=chr(int(cp[2:],16))
+        if char in ATLAS_MAP and group['samples']:
+            require(all(sample['char']==char and sample['font']==targets[rel]['name'] for sample in group['samples']),'Atlas sample mismatch')
+            maps[rel].add(char)
+    return maps
+
+
+def policy_map(method,chars=()):
+    require(method in (METHOD,ATLAS_METHOD),'Unknown glyph policy')
+    require(isinstance(chars,(list,tuple,set)) and all(isinstance(c,str) and len(c)==1 and c in ATLAS_MAP for c in chars),'Invalid atlas characters')
+    require(method==ATLAS_METHOD or not chars,'Unexpected atlas characters in legacy policy')
+    return MAP | {c:ATLAS_MAP[c] for c in chars}
 
 
 def raw_evidence(page):
@@ -41,8 +84,9 @@ def raw_evidence(page):
     return result
 
 
-def decode_evidence(lines,font):
+def decode_evidence(lines,font,method=METHOD,chars=()):
     """Reject whole pages if any character or span is uncertain."""
+    mapping=policy_map(method,chars)
     if len(lines)<3: return None,'short_page'
     output=[]; shifted=unusual=markers=0
     unknown=Counter()
@@ -55,8 +99,8 @@ def decode_evidence(lines,font):
             if i in synthetic:
                 if c!=' ': return None,'unexpected_synthetic_character'
                 buf.append(' ')
-            elif c in MAP:
-                buf.append(MAP[c]); markers+=n>127
+            elif c in mapping:
+                buf.append(mapping[c]); markers+=n>127
             elif 0x4e00<=n+SHIFT<=0x9fff:
                 buf.append(chr(n+SHIFT)); shifted+=1; unusual+=not bool(CJK.fullmatch(c))
             elif 4<=n<=97:
@@ -73,9 +117,9 @@ def decode_evidence(lines,font):
     return output,None
 
 
-def section(record,evidence,decoded):
+def section(record,evidence,decoded,method=METHOD):
     # Literal lines avoid accidental joining/deletion of meaningful symbols. No margin stripping.
-    p=record['page']; result=f'## PDF page {p:06d}\n\n<!-- Source glyph recovery candidate: {METHOD}; not visually certified; original record preserved. -->\n\n'
+    p=record['page']; result=f'## PDF page {p:06d}\n\n<!-- Source glyph recovery candidate: {method}; not visually certified; original record preserved. -->\n\n'
     if record.get('images') or record.get('drawings'): result+=f'<!-- Source page {p} visuals omitted; see original PDF. -->\n\n'
     return result+'\n\n'.join(escape_md(t)+'  ' for t in decoded)+'\n\n'
 
@@ -102,7 +146,8 @@ def evidence_entries(doc):
 
 
 def verify_glyph(doc,m):
-    info=m['glyph_recovery']; require(info['method']==METHOD,'Unknown glyph policy')
+    info=m['glyph_recovery']; method=info['method']; chars=info.get('atlas_chars',[])
+    policy_map(method,chars)
     parent=read_json(doc/'glyph-parent.json')
     if info['parent_format']=='compact':
         require(parent['format']=='pale-text-export-1','Invalid compact parent')
@@ -120,19 +165,22 @@ def verify_glyph(doc,m):
     for r in records(doc,'pages.jsonl.gz'):
         p,body=next(md,(None,None)); require(p==r['page'],'Glyph page sequence mismatch')
         if e is not None and e['page']==p:
-            decoded,reason=decode_evidence(e['lines'],info['font']['name'])
+            decoded,reason=decode_evidence(e['lines'],info['font']['name'],method,chars)
             require(decoded is not None and reason is None,'Evidence no longer decodes')
-            require(body==section(r,e['lines'],decoded) and text_hash(body)==e['new_section_sha256'],'Recovered section differs from evidence')
+            require(body==section(r,e['lines'],decoded,method) and text_hash(body)==e['new_section_sha256'],'Recovered section differs from evidence')
             count+=1; e=next(it,None)
     require(e is None and next(md,None) is None and count==info['pages'] and count>0,'Glyph evidence count differs')
 
 
-def export_library(root,pdfs,probe,out,expected,apply=False):
+def export_library(root,pdfs,probe,out,expected,apply=False,atlas=None):
     require(apply,'Explicit --apply-candidates required')
     require(not out.exists() and not out.is_symlink(),'Output must be new')
     require(all(not out.is_relative_to(p) and not p.is_relative_to(out) for p in (root,pdfs,probe)),'Output must be disjoint from inputs')
     require(not any(out.is_relative_to(p.resolve()) for p in (Path.home()/'Documents',Path.home()/'Desktop',Path.home()/'Library'/'Mobile Documents')),'Choose local output')
+    if atlas is not None: require(not out.is_relative_to(atlas) and not atlas.is_relative_to(out),'Output must be disjoint from atlas')
     docs=documents(root); targets=probe_targets(probe)
+    method=ATLAS_METHOD if atlas is not None else METHOD
+    maps=atlas_maps(atlas,targets) if atlas is not None else {}
     names={d.relative_to(root).as_posix() for d in docs}
     require(expected is None or len(docs)==expected,'Unexpected document count')
     require(set(targets)<=names,'Unknown probed document')
@@ -149,7 +197,7 @@ def export_library(root,pdfs,probe,out,expected,apply=False):
             verify_one(root,doc,pdfs)
             dest=safe_path(stage,rel); dest.mkdir(parents=True)
             parent='export-manifest.json' if outer else 'manifest.json'
-            counts=Counter(); reasons=Counter(); spec=targets.get(rel)
+            counts=Counter(); reasons=Counter(); spec=targets.get(rel); chars=sorted(maps.get(rel,()))
             if spec:
                 name=m['markdown']
                 with fitz.open(safe_path(pdfs,rel)) as pdf, (dest/name).open('w',encoding='utf-8',newline='') as f, gzip.open(dest/'glyph-evidence.jsonl.gz','wt',encoding='utf-8') as ev:
@@ -161,9 +209,9 @@ def export_library(root,pdfs,probe,out,expected,apply=False):
                         if old: counts['legacy_candidates']+=1
                         pg=pdf[p-1]; decoded=None; reason='font_resource_mismatch'
                         if [list(x) for x in pg.get_fonts(full=True)]==[spec['resource']]:
-                            evidence=raw_evidence(pg); decoded,reason=decode_evidence(evidence,spec['name'])
+                            evidence=raw_evidence(pg); decoded,reason=decode_evidence(evidence,spec['name'],method,chars)
                         if decoded is not None:
-                            new=section(r,evidence,decoded)
+                            new=section(r,evidence,decoded,method)
                             ev.write(json.dumps({'page':p,'lines':evidence,'old_section_sha256':text_hash(body),'new_section_sha256':text_hash(new)},ensure_ascii=False)+'\n')
                             body=new; counts['recovered']+=1
                             if old: counts['legacy_recovered']+=1
@@ -179,7 +227,8 @@ def export_library(root,pdfs,probe,out,expected,apply=False):
                     shutil.copyfile(doc/raw,dest/raw)
                     shutil.copyfile(doc/parent,dest/'glyph-parent.json')
                     if outer: shutil.copyfile(doc/'source-manifest.json',dest/'source-manifest.json')
-                    new={**m,'format':'pale-native-2','glyph_recovery':{'method':METHOD,'font':spec,'pages':counts['recovered'],'parent_format':'compact' if outer else 'native','status':'candidate_unverified'}}
+                    new={**m,'format':'pale-native-2','glyph_recovery':{'method':method,'font':spec,'pages':counts['recovered'],'parent_format':'compact' if outer else 'native','status':'candidate_unverified'}}
+                    if atlas is not None: new['glyph_recovery']['atlas_chars']=chars
                     new['artifacts']={p.name:digest(p) for p in dest.iterdir()}
                     dump(dest/'manifest.json',new)
                 else:
@@ -191,16 +240,16 @@ def export_library(root,pdfs,probe,out,expected,apply=False):
             results.append({'source':rel,'pages':m['pages'],'targeted':bool(spec),**{k:counts[k] for k in ('recovered','legacy_candidates','legacy_recovered','legacy_unresolved','newly_detected','unresolved_suspect')},'reasons':dict(reasons)})
             print(f'[{i}/{len(docs)}] recovered={counts["recovered"]} unresolved={counts["unresolved_suspect"]}: {rel}',flush=True)
         keys=('pages','recovered','legacy_candidates','legacy_recovered','legacy_unresolved','newly_detected','unresolved_suspect')
-        report={'documents':len(docs),'target_documents':len(targets),**{k:sum(r[k] for r in results) for k in keys},'results':results,'note':'Candidate export. Unresolved pages retain baseline text, including any baseline corruption. Counts of unresolved suspects refer only to targeted PDFs. Original compact and earlier repair libraries are unchanged.'}
+        report={'method':method,'documents':len(docs),'target_documents':len(targets),**{k:sum(r[k] for r in results) for k in keys},'results':results,'note':'Candidate export. Unresolved pages retain baseline text, including any baseline corruption. Counts of unresolved suspects refer only to targeted PDFs. Original compact and earlier repair libraries are unchanged.'}
         dump(stage/'glyph-recovery-report.json',report); require(not out.exists(),'Output appeared during export');stage.rename(out)
     return report
 
 
 def dispatch(argv):
-    p=argparse.ArgumentParser(prog='pale-pdf-md glyph-recover');p.add_argument('path',type=Path);p.add_argument('--pdf-root',type=Path,required=True);p.add_argument('--probe',type=Path,required=True);p.add_argument('-o','--output',type=Path,required=True);p.add_argument('--expected',type=int);p.add_argument('--apply-candidates',action='store_true')
+    p=argparse.ArgumentParser(prog='pale-pdf-md glyph-recover');p.add_argument('path',type=Path);p.add_argument('--pdf-root',type=Path,required=True);p.add_argument('--probe',type=Path,required=True);p.add_argument('-o','--output',type=Path,required=True);p.add_argument('--expected',type=int);p.add_argument('--apply-candidates',action='store_true');p.add_argument('--atlas',type=Path,help='Enable audited atlas mapping policy')
     a=p.parse_args(argv)
     try:
-        r=export_library(*(x.expanduser().resolve() for x in (a.path,a.pdf_root,a.probe,a.output)),a.expected,a.apply_candidates)
+        r=export_library(*(x.expanduser().resolve() for x in (a.path,a.pdf_root,a.probe,a.output)),a.expected,a.apply_candidates,a.atlas.expanduser().resolve() if a.atlas else None)
         print(json.dumps({k:v for k,v in r.items() if k!='results'},ensure_ascii=False,indent=2));return 0
     except (OSError,ValueError,KeyError,TypeError,RuntimeError,EOFError,StopIteration) as e:
         print(f'Error: {e}',file=sys.stderr);return 1

@@ -5,7 +5,7 @@ import pymupdf as fitz
 import pytest
 from pale_pdf_md.cli import Line, Options, convert, digest, dump
 from pale_pdf_md.encoding import SHIFT
-from pale_pdf_md.glyph_recovery import MAP, decode_evidence, export_library
+from pale_pdf_md.glyph_recovery import MAP, ATLAS_MAP, ATLAS_METHOD, METHOD, atlas_maps, decode_evidence, export_library, policy_map
 from pale_pdf_md.library import verify_library
 from pale_pdf_md.repair import sections
 
@@ -36,7 +36,8 @@ def test_refuse_uncertain_pages(fault):
     assert decode_evidence(lines,'Synthetic')[0] is None
 
 @pytest.mark.parametrize('compact',[False,True])
-def test_source_export_and_verify(tmp_path,monkeypatch,compact):
+@pytest.mark.parametrize('atlas_enabled',[False,True])
+def test_source_export_and_verify(tmp_path,monkeypatch,compact,atlas_enabled):
     pdfs=tmp_path/'pdfs';pdfs.mkdir();pdf=pdfs/'a.pdf'
     with fitz.open() as d:
         for _ in range(2): d.new_page().insert_text((72,100),'Synthetic test')
@@ -57,15 +58,41 @@ def test_source_export_and_verify(tmp_path,monkeypatch,compact):
     resource=[12,'ttf','Type0','ABC+Synthetic','TT3','Identity-H',0]
     dump(probe/'0001.json',{'source':'a.pdf','page':1,'fonts':[resource],'rawdict_lines':[{'spans':[{'font':'Synthetic'}]}]})
     monkeypatch.setattr(fitz.Page,'get_fonts',lambda self,full=True:[tuple(resource)])
-    monkeypatch.setattr('pale_pdf_md.glyph_recovery.raw_evidence',lambda p:evidence() if p.number==0 else [])
+    atlas=None
+    lines=evidence()
+    if atlas_enabled:
+        lines[0]['text']+='\u024b\u024c'
+        atlas=tmp_path/'atlas';atlas.mkdir()
+        dump(atlas/'report.json',{'schema':'pale-glyph-atlas-1','groups':[
+            {'source':'a.pdf','font':{'resource':resource,'name':'Synthetic'},'codepoint':f'U+{ord(c):04X}','samples':[{'char':c,'font':'Synthetic'}]} for c in 'ɋɌ']})
+    monkeypatch.setattr('pale_pdf_md.glyph_recovery.raw_evidence',lambda p:lines if p.number==0 else [])
     before={p.name:digest(p) for p in doc.iterdir()}; orig=dict(sections(doc/'a.md'))
-    out=tmp_path/'new'; r=export_library(root,pdfs,probe,out,1,True)
+    out=tmp_path/'new'; r=export_library(root,pdfs,probe,out,1,True,atlas)
     assert r['recovered']==1 and r['pages']==2
     new=out/'a.pdf'; changed=dict(sections(new/'a.md'))
     assert '2019' in changed[1] and '='*15 in changed[1] and changed[2]==orig[2]
+    if atlas_enabled: assert '【】' in changed[1] and ATLAS_METHOD in changed[1]
     assert before=={p.name:digest(p) for p in doc.iterdir()}
     assert verify_library(out,pdfs,1)['verified']==1
     assert digest(doc/'pages.jsonl.gz')==digest(new/'pages.jsonl.gz')
     p=new/'a.md';p.write_text(p.read_text().replace('2019','2018'))
     m=json.loads((new/'manifest.json').read_text());m['artifacts']['a.md']=digest(p);dump(new/'manifest.json',m)
     assert verify_library(out,pdfs,1)['failed']==1
+
+
+def test_atlas_versioned_and_resource_scoped(tmp_path):
+    lines=evidence(); lines[0]['text']+='ɋɌ\u03bc\u03c5'
+    assert decode_evidence(lines,'Synthetic')[0] is None
+    assert decode_evidence(lines,'Synthetic',ATLAS_METHOD,['ɋ','Ɍ'])[0] is None
+    result,reason=decode_evidence(lines,'Synthetic',ATLAS_METHOD,['ɋ','Ɍ','\u03bc','\u03c5'])
+    assert reason is None and result[0].endswith('【】０９')
+    assert decode_evidence(evidence(),'Synthetic',ATLAS_METHOD, list(ATLAS_MAP)) == (TEXT,None)
+    assert not set(MAP)&set(ATLAS_MAP)
+    assert '\u018c' not in ATLAS_MAP and '\u0103' not in ATLAS_MAP
+    with pytest.raises(ValueError): policy_map(METHOD,['ɋ'])
+    resource=[12,'ttf','Type0','ABC+Synthetic','TT3','Identity-H',0]
+    spec={'resource':resource,'name':'Synthetic'}
+    report={'schema':'pale-glyph-atlas-1','groups':[{'source':'a.pdf','font':spec,'codepoint':'U+024B','samples':[{'char':'ɋ','font':'Synthetic'}]}]}
+    dump(tmp_path/'report.json',report)
+    assert atlas_maps(tmp_path,{'a.pdf':spec,'b.pdf':spec})=={'a.pdf':{'ɋ'},'b.pdf':set()}
+    with pytest.raises(ValueError): atlas_maps(tmp_path,{'a.pdf':{**spec,'name':'Other'}})

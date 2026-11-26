@@ -187,3 +187,25 @@ other rejection reasons separately. Open `INDEX.html` locally. Counts overlap
 across characters; no candidate mapping is automatically approved. Does not
 modify the library or PDFs, and does not run OCR. Keep the atlas private unless
 you have permission to distribute the underlying document excerpts.
+
+### Atlas-backed glyph recovery (experimental, versioned)
+
+After generating and visually reviewing a glyph atlas, use the **original compact**
+ library as input. The optional `--atlas` selects a separate v2 policy containing
+46 visually supported additional glyph equivalents. Only groups present for the
+same exact probed font resource are enabled. Existing v1 manifests continue to
+verify with their original decoder. The atlas is trusted local review input;
+its metadata is not a signed attestation of visual verification. Unicode width
+and visually indistinguishable variants may be normalized to the chosen equivalents.
+
+```sh
+pale-pdf-md glyph-recover ORIGINAL_COMPACT --pdf-root ORIGINAL_PDFS \
+  --probe GLYPH_PROBE --atlas GLYPH_ATLAS -o NEW_LIBRARY --apply-candidates
+pale-pdf-md verify NEW_LIBRARY --pdf-root ORIGINAL_PDFS
+```
+
+No OCR is run. Unknown or weak pages remain unchanged from the original compact
+baseline, and are counted separately. Do not delete previous libraries until
+independent verification and comparison of recovery counts are complete. This
+policy is not a general font decoder, and the atlas generator still targets v1
+unresolved pages. Do not commit private atlas data or PDFs.
