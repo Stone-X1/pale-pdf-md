@@ -70,3 +70,8 @@
 - Separate remaining encoding and additional quality signals outside targeted documents.
 
 - Add conservative residual candidate reading export, source-scoped visual mappings, exact-context OCR suggestions (not automatically applied), and independent reconstruction of parent Markdown for verification.
+
+- Add experimental `remaining-quality` to inventory the non-target cohort,
+  group unusual glyph evidence by source/font resource candidates, and retry
+  missing or failed OCR without modifying a Fusion library. Distinguish uniform
+  renderings from OCR results; retain unapproved candidates and page associations.

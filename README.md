@@ -274,3 +274,25 @@ Tesseract and the requested language packs must be installed. `--inventory-only`
 `residual-fuse IDENTITY_LIBRARY --pdf-root PDF_ROOT --ocr RESIDUAL_OCR_DIR -o NEW_LIBRARY --expected N --apply-candidates` creates a separate candidate reading library. It does not rerun OCR. It verifies the original source and page section hashes and rechecks partial glyph correspondence against the source. Already recovered sections are unchanged. For pages with verified partial glyph evidence, only explicit, source-scoped visual mappings supplied with `--visual-map MAP.json` replace unknown markers. OCR single-character context alignment and cross-page agreement are recorded as suggestions, not automatically applied. For pages without partial glyph evidence, the existing OCR candidate is displayed with a visible unverified label. Original page data and prior Markdown sections are retained; `verify` checks that prior Markdown can be reconstructed byte for byte. The new library is a candidate reading export, not an assertion of transcription accuracy.
 
 Visual map schema: `{"schema":"pale-residual-visual-map-1","mappings":[{"source":"example.pdf","source_sha256":"<source SHA-256>","page":1,"codepoint":"0103","value":"—"}]}`. Supply only mappings actually reviewed against original images. Mapping approval is an editorial judgment, not something a file checksum can establish. No private documents or mapping files should be committed to the public repository. Existing `render` does not support the derived glyph/fusion format.
+
+### Remaining library quality (experimental)
+
+After the residual fusion export, review the rest of the library in one pass:
+
+```sh
+pale-pdf-md remaining-quality FUSION_LIBRARY --pdf-root ORIGINAL_PDFS \
+  -o NEW_REVIEW_DIRECTORY --expected DOCUMENT_COUNT --workers 8 --dpi 250
+```
+
+The five-document recovery cohort (or the actual cohort recorded in the parent
+report) is excluded. This command counts diagnostic signals with overlaps,
+collects private-use, replacement and suspicious control character crops by
+source and font resource candidates, and records page-to-group associations.
+It retries OCR only for previously failed/empty OCR or pages without native
+text and without an existing OCR candidate. Uniform rendered pages are reported
+separately, not certified blank. OCR is page-parallel with a bounded queue;
+existing text and source files are never replaced. Font names and candidate
+resource lists are not proof of a unique mapping. Layout signals are counted,
+not repaired. Review `INDEX.html`, `report.json`, `glyph-pages.jsonl` and
+`ocr-candidates.jsonl` locally; these outputs may contain private source text.
+Only share them intentionally. Tesseract language packs are required.
