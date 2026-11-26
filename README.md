@@ -175,3 +175,15 @@ recovered section from its evidence. It does not independently verify each glyph
 against its rendered image. `render` refuses glyph-derived documents until it
 supports this format. Rejected pages keep baseline text; compare `legacy_unresolved`
 before switching from a prior repair export. No input is deleted or overwritten.
+
+### Unknown glyph atlas (experimental)
+
+`pale-pdf-md glyph-atlas GLYPH_LIBRARY --pdf-root PDF_ROOT --probe GLYPH_PROBE -o NEW_LOCAL_DIRECTORY`
+
+Reproduce the unresolved reason counts from `glyph-recover` without reprocessing
+accepted pages. Group unknown code points by document and audited font resource,
+render up to two glyph and line crops from distinct pages per group, and sample
+other rejection reasons separately. Open `INDEX.html` locally. Counts overlap
+across characters; no candidate mapping is automatically approved. Does not
+modify the library or PDFs, and does not run OCR. Keep the atlas private unless
+you have permission to distribute the underlying document excerpts.
