@@ -297,6 +297,9 @@ def check_space(path, minimum):
 
 def main(argv=None):
     argv=list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] in ('reading-export','reading-verify'):
+        from .reading import dispatch
+        return dispatch(argv[1:],argv[0]=='reading-verify')
     if argv and argv[0]=='remaining-quality':
         from .remaining_quality import dispatch
         return dispatch(argv[1:])

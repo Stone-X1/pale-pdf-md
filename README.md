@@ -296,3 +296,29 @@ resource lists are not proof of a unique mapping. Layout signals are counted,
 not repaired. Review `INDEX.html`, `report.json`, `glyph-pages.jsonl` and
 `ocr-candidates.jsonl` locally; these outputs may contain private source text.
 Only share them intentionally. Tesseract language packs are required.
+
+### Plain Markdown reading export
+
+Keep the validated Fusion library as the evidence archive. To make a separate,
+plain Markdown tree for reading or Obsidian, use the existing remaining-quality
+review with explicit, locally chosen symbol decisions:
+
+```sh
+pale-pdf-md reading-export FUSION_LIBRARY --pdf-root ORIGINAL_PDFS \
+  --review REMAINING_QUALITY -o READING_LIBRARY
+pale-pdf-md reading-verify READING_LIBRARY
+```
+
+Optional repeatable `--map GROUP=CHAR` decisions refer to the review's group
+labels. `--blank-group GROUP` requires fontTools (`pip install -e '.[font]'`)
+and an empty TrueType outline with positive advance, matching the page trace
+and every possible font resource. It substitutes a space, not deletion.
+Mappings are restricted to the reviewed source/page/font groups, and only
+applied when the raw and Markdown character counts match. Mixed OCR pages and
+ambiguous groups are left unchanged. No OCR candidates are automatically used.
+`Notes/` contains the reading documents; the sibling `reading-report.json` and
+`changes.jsonl` preserve source hashes, group decisions and page hashes.
+`reading-verify` checks note hashes, inventory and physical page sequence;
+it is not a transcription accuracy check. The export is not a native evidence
+library and does not replace the original `verify` workflow. It does not
+reflow paragraphs or discard physical page references.
