@@ -209,3 +209,25 @@ baseline, and are counted separately. Do not delete previous libraries until
 independent verification and comparison of recovery counts are complete. This
 policy is not a general font decoder, and the atlas generator still targets v1
 unresolved pages. Do not commit private atlas data or PDFs.
+
+### Residual font mapping audit (experimental)
+
+After an atlas-backed export, inspect the remaining rejected pages directly
+against the embedded font's Unicode `cmap` subtables and PyMuPDF glyph trace.
+Install the optional fontTools dependency, then run:
+
+```sh
+python -m pip install -e '.[font]'
+pale-pdf-md font-map-audit ATLAS_LIBRARY --pdf-root ORIGINAL_PDFS \
+  --probe GLYPH_PROBE -o NEW_AUDIT_DIRECTORY --per-reason 2
+```
+
+The audit reproduces the saved residual reasons, checks a spread of previously
+accepted pages as anchors, reports raw character / glyph-ID agreement, missing
+or ambiguous cmap entries, exact and normalized-only agreement, and conflicts.
+A unique cmap entry is a **candidate**, not proof of original text. Embedded
+subset fonts may contain no Unicode cmap at all. The diagnostic previews of
+weak pages intentionally bypass acceptance thresholds and are not approved
+transcriptions. No font binaries are written or distributed. No OCR is run,
+and no library or PDF is modified. Only share the report or private sample
+materials intentionally; never commit them to a public repository.

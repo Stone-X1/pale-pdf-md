@@ -297,6 +297,9 @@ def check_space(path, minimum):
 
 def main(argv=None):
     argv=list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0]=='font-map-audit':
+        from .font_audit import dispatch
+        return dispatch(argv[1:])
     if argv and argv[0]=='glyph-atlas':
         from .glyph_atlas import dispatch
         return dispatch(argv[1:])

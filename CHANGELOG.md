@@ -46,3 +46,13 @@
   in derived manifests and replay it during verification.
 - Test both legacy and atlas exports, compact/native ancestry, exact resource
   scope, and candidate replay. No changes to default conversion or OCR.
+
+### Experimental residual font mapping audit
+
+- Add optional fontTools dependency and `font-map-audit` to inspect embedded
+  Unicode cmap tables without exporting font binaries.
+- Match raw characters to glyph trace positions; report aliases, missing
+  mappings, conflicts, and agreement with the prior scoped recovery rules.
+- Reproduce atlas residual counts, generate explicitly unapproved previews,
+  and sample by document and rejection reason. No acceptance thresholds or
+  existing conversion/recovery policies are changed.

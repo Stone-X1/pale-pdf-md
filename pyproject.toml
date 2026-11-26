@@ -12,7 +12,8 @@ license = {text = "AGPL-3.0-only"}
 dependencies = ["PyMuPDF==1.26.7"]
 
 [project.optional-dependencies]
-test = ["pytest>=8,<9"]
+test = ["pytest>=8,<9", "fonttools>=4.50,<5"]
+font = ["fonttools>=4.50,<5"]
 
 [project.scripts]
 pale-pdf-md = "pale_pdf_md.cli:main"
