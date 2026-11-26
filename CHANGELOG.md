@@ -68,3 +68,5 @@
 - Generate bounded parallel page-level Tesseract candidates, with failures and empty output explicitly reported.
 - Preserve current library and original PDFs; retain sampled comparison images only.
 - Separate remaining encoding and additional quality signals outside targeted documents.
+
+- Add conservative residual candidate reading export, source-scoped visual mappings, exact-context OCR suggestions (not automatically applied), and independent reconstruction of parent Markdown for verification.

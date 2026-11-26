@@ -72,6 +72,9 @@ def metadata(root, doc, standalone=False):
     if not compact and m.get('glyph_recovery'):
         require(not extra,'Multiple repair formats')
         extra={'glyph-parent.json','glyph-evidence.jsonl.gz'}
+    if not compact and m.get('residual_fusion'):
+        require(m.get('glyph_recovery'),'Fusion requires glyph parent')
+        extra |= {'fusion-parent.json','fusion-log.json'}
     require(not extra or extra <= artifacts.keys(),'Missing repair evidence')
     require(all(n in (name,raw,'source-manifest.json') or n in extra or (not compact and re.fullmatch(r'assets/page-\d{6,}\.png',n)) for n in artifacts),'Unexpected artifact path')
     return m,outer,artifacts,raw,rel
@@ -106,6 +109,9 @@ def verify_one(root, doc, pdf_root):
     if m.get('glyph_recovery'):
         from .glyph_recovery import verify_glyph
         verify_glyph(doc,m)
+    if m.get('residual_fusion'):
+        from .fusion import verify_fusion
+        verify_fusion(doc,m,rel)
     if pdf_root is not None:
         pdf=safe_path(pdf_root,rel)
         check_hash(pdf,m['source_sha256'])
