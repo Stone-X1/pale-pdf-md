@@ -373,3 +373,45 @@ libraries remain intact. For optional reading typography, copy
 `extras/obsidian/pale-reading.css` into the new vault's `.obsidian/snippets/`
 and enable it in Appearance → CSS snippets. The snippet affects reading view
 in that vault, not the text. Appearance depends on the active theme.
+
+### Illustrated publication and unified reading command (experimental)
+
+For a previously published reading library, retain selected visual regions without
+re-running OCR or text extraction:
+
+```sh
+pale-pdf-md illustrate /path/to/published --pdf-root /path/to/pdfs \
+  -o /path/to/illustrated --dpi 160 --max-gib 4
+pale-pdf-md illustration-verify /path/to/illustrated
+```
+
+The new library preserves the publication's text reconstruction, adds linked
+per-document image appendices, and records the physical page, bounding box and
+reading-volume target. The PDF crop includes overlapping visible text. Embedded
+rasters are rendered to JPEG (quality 88); vector clusters to PNG. Images smaller
+than 64 source pixels on either axis, regions below 28 points on either axis or
+1.5% of page area, and near-full-page graphics with over 80 native characters
+are not selected. This heuristic may omit small figures, scans with hidden text,
+borderless tables and isolated vector diagrams. It does not extract table cells
+or automatically place illustrations in the middle of prose. Identical rendered
+assets are shared by content hash. The default 4 GiB budget is for images only;
+exceeding it aborts the new export rather than silently skipping figures. Use a
+new output directory; the published input remains unchanged.
+
+For new PDFs, the standard text-first, continuous reading and publication stages
+can be run with one command (one file or a directory):
+
+```sh
+pale-pdf-md convert-reading /path/to/pdfs -o ~/LocalLibrary/MyReading \
+  --ocr auto --workers 4 --visuals
+```
+
+`--visuals` is optional; omit it for a text-only publication. The evidence library
+is saved separately at `<output>-evidence` unless `--evidence` is supplied. Existing
+complete text-first evidence is reused without extraction or OCR. If extraction
+was interrupted, resume the original `convert` command with the same options and
+that evidence destination before retrying. Reviewed font repairs and residual
+fusion already present in reused evidence are retained, but this command does not
+invent source-specific mapping approvals or run the review-based recovery stages.
+For an existing normalized reading library, use `continuous-export`,
+`publish-reading` and `illustrate` to preserve the prior normalization decisions.

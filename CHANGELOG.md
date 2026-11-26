@@ -83,3 +83,8 @@
   reconstruction of each original continuous note from volume bodies.
 - Add optional Obsidian reading-view CSS snippet; no source text changes,
   OCR reruns, or PDF access required.
+
+### Illustrated publication and standard pipeline (unreleased)
+- Select substantial raster and vector regions; link per-document figure appendices to reading volumes.
+- Preserve continuous note reconstruction, deduplicate rendered assets, bound the image budget.
+- Add `convert-reading` for new PDFs or verified complete text-first evidence; human-reviewed mapping decisions stay opt-in.
