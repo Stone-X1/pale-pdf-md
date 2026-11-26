@@ -31,3 +31,9 @@
 - Add read-only glyph probe for original PDF character evidence and targeted
   unresolved/legacy samples. Do not apply extended candidates until losses due
   to whitespace normalization and font mapping are understood.
+
+### Experimental source-backed glyph recovery
+
+- Read untrimmed rawdict characters for exact probed font resources; preserve edge controls and explicit encoded equals signs.
+- Extend visually supported punctuation mapping; reject weak, mixed or unknown pages.
+- Export a separate full candidate library with compressed recovery evidence and independent verification, retaining original compact records.

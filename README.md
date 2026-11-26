@@ -155,3 +155,23 @@ Python `strip()` can delete U+001C (the encoded digit 9 in the observed shifted
 font), so applying a candidate to saved lines alone can silently lose numbers.
 No OCR is performed and no library file is changed. New original-page images
 are generated only for additional samples. Keep probe output private.
+
+### Source-backed glyph recovery (experimental)
+
+`pale-pdf-md glyph-recover ORIGINAL_LIBRARY --pdf-root PDF_ROOT --probe GLYPH_PROBE -o NEW_LIBRARY --expected N --apply-candidates`
+
+Use the **original compact library**, not a previous repair export. The probe
+must be the local output of `glyph-probe`. The command checks source hashes and
+matches the exact sampled font resource within each target PDF, then reads
+untrimmed raw character records directly from those PDFs. Explicit spaces and
+synthetic spaces are distinguished; unsupported characters, mixed fonts and weak
+signatures are rejected. Visually checked punctuation equivalents are normalized
+without claiming exact original Unicode identity. No OCR is run. Other PDFs
+are copied without re-extracting their pages. Candidate pages use literal lines
+rather than aggressive paragraph reconstruction. Original records are copied
+unchanged; compressed glyph evidence and ancestry accompany the new Markdown.
+`verify` checks the new library, including deterministic regeneration of each
+recovered section from its evidence. It does not independently verify each glyph
+against its rendered image. `render` refuses glyph-derived documents until it
+supports this format. Rejected pages keep baseline text; compare `legacy_unresolved`
+before switching from a prior repair export. No input is deleted or overwritten.

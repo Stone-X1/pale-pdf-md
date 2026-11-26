@@ -69,6 +69,9 @@ def metadata(root, doc, standalone=False):
     require(name in artifacts and ('pages.jsonl.gz' in artifacts or 'pages.jsonl' in artifacts),'Missing required artifact')
     raw='pages.jsonl.gz' if 'pages.jsonl.gz' in artifacts else 'pages.jsonl'
     extra={'repair-parent.json','repair-log.jsonl'} if not compact and m.get('encoding_repair') else set()
+    if not compact and m.get('glyph_recovery'):
+        require(not extra,'Multiple repair formats')
+        extra={'glyph-parent.json','glyph-evidence.jsonl.gz'}
     require(not extra or extra <= artifacts.keys(),'Missing repair evidence')
     require(all(n in (name,raw,'source-manifest.json') or n in extra or (not compact and re.fullmatch(r'assets/page-\d{6,}\.png',n)) for n in artifacts),'Unexpected artifact path')
     return m,outer,artifacts,raw,rel
@@ -100,6 +103,9 @@ def verify_one(root, doc, pdf_root):
     if m.get('encoding_repair'):
         from .repair import verify_repair
         verify_repair(doc,m)
+    if m.get('glyph_recovery'):
+        from .glyph_recovery import verify_glyph
+        verify_glyph(doc,m)
     if pdf_root is not None:
         pdf=safe_path(pdf_root,rel)
         check_hash(pdf,m['source_sha256'])
@@ -184,6 +190,7 @@ def sample_library(root,pdfs,out,per_group,seed):
 def render_document(doc,output,profile):
     m,_,artifacts,raw,_=metadata(doc.parent,doc,standalone=True)
     for n,h in artifacts.items(): check_hash(safe_path(doc,n),h)
+    require(not m.get('glyph_recovery'),'Render of source-glyph library not yet supported; use its verified Markdown')
     from .repair import repair_info, repaired_section
     from .encoding import candidate
     info, repair_log=repair_info(doc,m)
