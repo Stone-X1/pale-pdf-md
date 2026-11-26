@@ -141,3 +141,17 @@ or certify a candidate. Whitespace and glyphs lost during extraction cannot be
 reconstructed reliably from these records alone. The existing v1 repair policy
 and its verification remain unchanged. Do not treat the extended mapping as a
 universal decoder for legitimate multilingual documents.
+
+### Diagnose lost glyphs before extended encoding repair
+
+`pale-pdf-md glyph-probe LIBRARY --pdf-root PDF_ROOT --review EXTENDED_REVIEW -o NEW_LOCAL_DIRECTORY`
+
+This read-only diagnostic revisits the selected pages in an extended review,
+plus up to three unresolved pages and one legacy candidate per affected source.
+It records untrimmed rawdict characters (including synthetic-space markers),
+texttrace glyph IDs and positions, and font resource names. Preview text is a
+hypothesis, not a transcription; explicit spaces remain ambiguous. In particular,
+Python `strip()` can delete U+001C (the encoded digit 9 in the observed shifted
+font), so applying a candidate to saved lines alone can silently lose numbers.
+No OCR is performed and no library file is changed. New original-page images
+are generated only for additional samples. Keep probe output private.

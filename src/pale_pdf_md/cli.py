@@ -297,6 +297,9 @@ def check_space(path, minimum):
 
 def main(argv=None):
     argv=list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0]=='glyph-probe':
+        from .glyph_probe import dispatch
+        return dispatch(argv[1:])
     if argv and argv[0]=='extended-encoding-review':
         from .extended_encoding import dispatch
         return dispatch(argv[1:])

@@ -27,3 +27,7 @@
 - Keep known shift repairs separate; distinguish additional OCR/layout signals from historical encoding suspects. No automatic corrections or OCR. Preserve existing files and fail if the destination exists.
 
 - Add experimental, read-only `extended-encoding-review` with additional observed punctuation and ASCII offsets, per-document sample reservoirs, and no changes to the v1 repair policy.
+
+- Add read-only glyph probe for original PDF character evidence and targeted
+  unresolved/legacy samples. Do not apply extended candidates until losses due
+  to whitespace normalization and font mapping are understood.
