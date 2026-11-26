@@ -344,3 +344,32 @@ Source repetitions, uncertain layout and unknown glyphs are not silently erased.
 This is not a claim of transcription accuracy; complex tables, genuine headings,
 visual assets and large-file splitting still need further layout work. The
 continuous verification checks output inventory and indexes, not semantic accuracy.
+
+### Publish a continuous reading library for Obsidian
+
+```sh
+pale-pdf-md publish-reading CONTINUOUS_LIBRARY -o PUBLISHED_LIBRARY \
+  --expected 301 --max-chars 120000
+pale-pdf-md publication-verify PUBLISHED_LIBRARY
+```
+
+No PDF or OCR access is needed. Open `PUBLISHED_LIBRARY/Notes` as a separate
+Obsidian vault and start at `00-阅读目录.md`. Short notes are copied verbatim;
+long notes are split at existing paragraph boundaries, preferably near a
+source PDF bookmark when its page starts a fresh paragraph. The character
+limit is a target for Markdown body characters, not bytes; oversized single
+paragraphs are not cut. The original note filename becomes a volume index,
+and neighboring volumes have relative navigation links. Bookmark links point
+only to the containing volume, not necessarily the exact paragraph. The
+sibling `Index/` and `publication-report.json` retain physical page-to-paragraph
+mappings and volume ranges. Empty or image-only pages without text are retained
+in the index but may not appear in a volume's displayed page range. No chapter
+names are invented. No new image assets or table reconstruction are performed.
+
+Verification reconstructs the exact continuous note from the body ranges in
+all volumes and compares its digest to the input note. It verifies structural
+preservation, not transcription quality. Publish to a new directory; all source
+libraries remain intact. For optional reading typography, copy
+`extras/obsidian/pale-reading.css` into the new vault's `.obsidian/snippets/`
+and enable it in Appearance → CSS snippets. The snippet affects reading view
+in that vault, not the text. Appearance depends on the active theme.

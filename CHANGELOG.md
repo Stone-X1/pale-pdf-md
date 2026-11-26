@@ -75,3 +75,11 @@
   group unusual glyph evidence by source/font resource candidates, and retry
   missing or failed OCR without modifying a Fusion library. Distinguish uniform
   renderings from OCR results; retain unapproved candidates and page associations.
+
+### Unreleased — Reading publication
+- Export a verified continuous library into a navigable, paragraph-bounded
+  reading tree; prefer valid PDF bookmarks for split locations.
+- Preserve small notes verbatim, retain source page indexes, and verify exact
+  reconstruction of each original continuous note from volume bodies.
+- Add optional Obsidian reading-view CSS snippet; no source text changes,
+  OCR reruns, or PDF access required.

@@ -1,0 +1,23 @@
+/* Optional, vault-local reading style. Does not alter Markdown text. */
+.markdown-preview-view {
+  --file-line-width: 740px;
+  --line-height-normal: 1.85;
+  --p-spacing: 1em;
+}
+.markdown-preview-view .markdown-preview-sizer {
+  max-width: var(--file-line-width);
+  margin-inline: auto;
+}
+.markdown-preview-view p {
+  line-height: 1.85;
+  margin-block: 0 1em;
+  overflow-wrap: break-word;
+}
+.markdown-preview-view :is(h1, h2, h3) {
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.markdown-preview-view img {
+  max-width: 100%;
+  height: auto;
+}
