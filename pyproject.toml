@@ -4,12 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pale-pdf-md"
-version = "0.2.0"
-description = "Local-first, source-traceable batch PDF to Markdown conversion"
+version = "0.3.0b1"
+description = "Local-first PDF to Markdown reading libraries with source provenance"
 readme = "README.md"
 requires-python = ">=3.11"
 license = {text = "AGPL-3.0-only"}
 dependencies = ["PyMuPDF==1.26.7"]
+classifiers = ["Development Status :: 4 - Beta", "Programming Language :: Python :: 3", "Operating System :: MacOS", "Operating System :: POSIX :: Linux"]
 
 [project.optional-dependencies]
 test = ["pytest>=8,<9", "fonttools>=4.50,<5"]

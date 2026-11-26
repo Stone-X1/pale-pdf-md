@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0b1 (beta 1)
+
+- Consolidate continuous reading, volume navigation, image supplements and the unified reading pipeline.
+- Add `doctor` for local OCR dependency diagnostics and `verify-reading` for publication verification.
+- Validate pipeline parameters and OCR language packs before extraction; report pipeline stages and check disk reserve.
+- Introduce a concise quick start; retain historical advanced workflows in `docs/advanced.md`.
+- Preserve prior evidence formats and explicit review decisions. No automatic new glyph approvals.
+
 ## 0.2.0 (candidate)
 
 - Text-first conversion directly to gzip JSONL and Markdown; optional full page snapshots.

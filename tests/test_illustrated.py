@@ -4,6 +4,7 @@ import pymupdf as fitz
 import pytest
 from pale_pdf_md.illustrated import candidates, verify
 from pale_pdf_md.pipeline import run
+from pale_pdf_md.release import verify_reading_library
 from pale_pdf_md.cli import digest
 
 
@@ -42,6 +43,8 @@ def test_end_to_end_and_reuse(tmp_path):
     assert 'Example text remains' in (out/'Notes/test.md').read_text()
     r2=run(pdf,tmp_path/'plain',ev,1,1,min_free_gib=0)
     assert r2['documents']==1
+    assert verify_reading_library(out)['kind']=='illustrated'
+    assert verify_reading_library(tmp_path/'plain')['kind']=='publication'
     report=json.loads((out/'visual-report.json').read_text()); asset=out/next(iter(report['assets']));asset.write_bytes(b'bad')
     with pytest.raises(ValueError):verify(out)
 
