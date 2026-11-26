@@ -231,3 +231,28 @@ weak pages intentionally bypass acceptance thresholds and are not approved
 transcriptions. No font binaries are written or distributed. No OCR is run,
 and no library or PDF is modified. Only share the report or private sample
 materials intentionally; never commit them to a public repository.
+
+### Font identity fallback (experimental)
+
+If the audit identifies a single previously reviewed Identity-H resource with
+no ToUnicode or Unicode cmap, it can support a narrowly scoped fallback for
+threshold-rejected pages. Starting from the **original compact** library:
+
+```sh
+pale-pdf-md glyph-recover BASE_LIBRARY --pdf-root ORIGINAL_PDFS \
+  --probe GLYPH_PROBE --atlas GLYPH_ATLAS --font-audit FONT_MAP_AUDIT \
+  -o NEW_LIBRARY --expected DOCUMENT_COUNT --apply-candidates
+```
+
+This explicitly opts into candidate recovery, not certified transcription.
+The font digest and multiple accepted anchors are checked against the source
+before recovery. Only already suspicious pages rejected for weak signature,
+weak context or short length can use the fallback. Every explicit raw
+character must match one visible glyph ID at the same position in both
+extraction views; missing, extra, duplicate or unknown glyphs are refused.
+No new Unicode mappings are inferred. Existing Atlas-accepted pages retain
+identical Markdown. The new policy records raw and trace evidence for each
+fallback page and replays it during `verify`; source PDF hashes are also
+checked if `--pdf-root` is supplied. Stored evidence replay is not a fresh
+visual comparison or independent proof of the intended Unicode. Original
+libraries and PDFs remain untouched; unresolved pages retain baseline text.

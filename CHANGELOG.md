@@ -56,3 +56,9 @@
 - Reproduce atlas residual counts, generate explicitly unapproved previews,
   and sample by document and rejection reason. No acceptance thresholds or
   existing conversion/recovery policies are changed.
+
+- Add opt-in source-font identity fallback to `glyph-recover --font-audit`.
+  Recheck embedded font digest and accepted anchor pages, require bijective
+  raw-character/visible-glyph alignment, preserve previous Atlas Markdown,
+  store replayable evidence, and refuse unknown characters. No OCR or
+  automatic modification of an existing library.
