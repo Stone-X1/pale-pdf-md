@@ -322,3 +322,25 @@ ambiguous groups are left unchanged. No OCR candidates are automatically used.
 it is not a transcription accuracy check. The export is not a native evidence
 library and does not replace the original `verify` workflow. It does not
 reflow paragraphs or discard physical page references.
+
+### Continuous reading (batch derivative)
+
+After creating the page-oriented reading export, generate a separate continuous
+reading tree with:
+
+```sh
+pale-pdf-md continuous-export READING_LIBRARY --pdf-root ORIGINAL_PDFS \
+  -o CONTINUOUS_LIBRARY --expected 301
+pale-pdf-md continuous-verify CONTINUOUS_LIBRARY
+```
+
+`Notes/` contains the reading Markdown, and `Index/` contains physical page to
+1-based paragraph mappings and the original PDF outline. Generated page headings
+and duplicate OCR layers are omitted from reading notes; the original evidence
+remains untouched. Native text is preferred. Local OCR suggestions require
+neighbor agreement and remain explicitly marked; OCR-only pages are marked too.
+Cross-page joining is conservative and uses layout and text-boundary evidence.
+Source repetitions, uncertain layout and unknown glyphs are not silently erased.
+This is not a claim of transcription accuracy; complex tables, genuine headings,
+visual assets and large-file splitting still need further layout work. The
+continuous verification checks output inventory and indexes, not semantic accuracy.
