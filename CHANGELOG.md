@@ -62,3 +62,9 @@
   raw-character/visible-glyph alignment, preserve previous Atlas Markdown,
   store replayable evidence, and refuse unknown characters. No OCR or
   automatic modification of an existing library.
+
+### Residual OCR (experimental)
+- Reconcile residual page inventory against the identity recovery evidence and report.
+- Generate bounded parallel page-level Tesseract candidates, with failures and empty output explicitly reported.
+- Preserve current library and original PDFs; retain sampled comparison images only.
+- Separate remaining encoding and additional quality signals outside targeted documents.

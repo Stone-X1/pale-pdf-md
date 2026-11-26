@@ -256,3 +256,15 @@ fallback page and replays it during `verify`; source PDF hashes are also
 checked if `--pdf-root` is supplied. Stored evidence replay is not a fresh
 visual comparison or independent proof of the intended Unicode. Original
 libraries and PDFs remain untouched; unresolved pages retain baseline text.
+
+### Residual OCR candidates (experimental)
+
+After an identity recovery export, use `residual-ocr` to inventory unresolved pages and run Tesseract only on the unresolved encoding suspects in the targeted documents. It reads the recovery evidence, reconciles the exact page IDs and totals with the report, checks the targeted source PDFs, and does not edit the input library. The additional diagnostic counts for other documents are separate and are not verified errors.
+
+```sh
+pale-pdf-md residual-ocr "$HOME/LocalLibrary/Markdown Library Identity" \
+  --pdf-root /path/to/pdfs -o "$HOME/LocalLibrary/Residual OCR" \
+  --expected 301 --workers 4 --dpi 250 --lang chi_sim+eng --sample-limit 20
+```
+
+Tesseract and the requested language packs must be installed. `--inventory-only` skips OCR entirely. The tool uses a bounded queue of page images and limits each OCR subprocess to one OpenMP thread. PyMuPDF rendering stays on the main thread. The report includes failed and empty OCR results; it does not treat nonempty OCR as correct. `candidates.jsonl` contains unapproved candidates and partial glyph text where available. `INDEX.md` links up to the requested number of saved original images, baseline sections and candidate text files. The remaining renderings are temporary in-memory data, not permanent assets. No automatic replacement or approval is performed. This experimental command requires a new output directory; interrupted runs do not yet resume at page level. Candidate text and sample files are private research data, not repository fixtures.
