@@ -1,10 +1,11 @@
-# v0.3.0 beta 1
+# v0.3.0 beta 2
 
 This release candidate consolidates the existing text-first evidence, reviewed
 encoding recovery, continuous reading, publication and visual supplement tools.
 The public entry point is `convert-reading`, with `doctor` and `verify-reading`.
 All existing advanced commands remain available. Python package version is
-`0.3.0b1` (PEP 440).
+`0.3.0b2` (PEP 440). Beta 2 changes build metadata only; the conversion
+behavior and evidence formats are unchanged from beta 1.
 
 ## Compatibility and scope
 
@@ -33,7 +34,9 @@ Publish code and synthetic tests only. Do not upload private source PDFs, Markdo
 libraries, source-specific mapping files, or audit records. Inspect the intended
 remote and visibility before pushing. A beta tag is not a claim of stable release.
 
-Local beta verification used Linux, Python 3.13.5, PyMuPDF 1.26.7 and the
+Local beta 1 verification used Linux, Python 3.13.5, PyMuPDF 1.26.7 and the
 already installed local dependencies. The wheel was installed offline into a
 separate environment with those dependencies available. Full dependency download,
-macOS and CI matrix execution remain unverified for this beta.
+macOS and CI matrix execution remained unverified for that beta. The beta 2
+wheel was verified on macOS with Python 3.12 and local dependencies.
+Cross-platform CI is not implied by this local check.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0b2 (beta 2)
+
+- Use SPDX license metadata supported by current setuptools. The license remains AGPL-3.0-only and the wheel includes LICENSE.
+- No changes to conversion, OCR, evidence formats or existing libraries.
+
 ## 0.3.0b1 (beta 1)
 
 - Consolidate continuous reading, volume navigation, image supplements and the unified reading pipeline.
