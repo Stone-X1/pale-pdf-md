@@ -2,7 +2,7 @@
 
 **Local PDF → Markdown reading libraries, with source provenance.**
 
-v0.3.0 beta 1 · Python 3.11+ · macOS / Linux · AGPL-3.0-only
+[v0.3.0 beta 2](https://github.com/Stone-X1/pale-pdf-md/releases/tag/v0.3.0-beta.2) · Python 3.11+ · macOS / Linux · AGPL-3.0-only
 
 Convert one PDF or a directory of PDFs into a navigable Markdown library for
 Obsidian or other Markdown readers. Runs locally; no API key or hosted AI service.
