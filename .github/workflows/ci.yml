@@ -20,3 +20,4 @@ jobs:
       - run: python -m pip install --force-reinstall --no-deps dist/*.whl
       - run: pale-pdf-md --version
       - run: pale-pdf-md doctor
+      - run: python examples/run_demo.py

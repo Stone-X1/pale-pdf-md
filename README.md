@@ -2,42 +2,54 @@
 
 **Local PDF → Markdown reading libraries, with source provenance.**
 
-[v0.3.0 beta 2](https://github.com/Stone-X1/pale-pdf-md/releases/tag/v0.3.0-beta.2) · Python 3.11+ · macOS / Linux · AGPL-3.0-only
+[v0.3.0](https://github.com/Stone-X1/pale-pdf-md/releases/tag/v0.3.0) · Python 3.11+ · macOS / Linux · AGPL-3.0-only
 
 Convert one PDF or a directory of PDFs into a navigable Markdown library for
 Obsidian or other Markdown readers. Runs locally; no API key or hosted AI service.
 Optimized for prose and long archives, not exact page-layout reproduction.
 
-## Quick start
+## Install from source
 
-On macOS, install Python (if needed) and optional OCR with Homebrew:
-
-```sh
-brew install python@3.12
-# Optional, for Chinese and English OCR:
-brew install tesseract tesseract-lang
-```
-
-On Linux, use your distribution's Python 3.11+ and optional Tesseract packages
-(e.g. Debian/Ubuntu: `tesseract-ocr tesseract-ocr-eng tesseract-ocr-chi-sim`).
-From the extracted source directory or cloned repository:
+Use Python 3.11 or 3.12 on macOS or Linux. No account or API key is needed.
+These commands install into an isolated environment, not your system Python:
 
 ```sh
-python3 -m venv .venv
-source .venv/bin/activate
+git clone --branch v0.3.0 https://github.com/Stone-X1/pale-pdf-md.git
+cd pale-pdf-md
+python3.12 -m venv .venv   # Python 3.11 works too
+. .venv/bin/activate
 python -m pip install .
+pale-pdf-md --version
 pale-pdf-md doctor
 ```
 
-If `python3` is an older system Python on macOS, use `python3.12` instead.
-For OCR, check the requested language packs before conversion:
+On macOS, `brew install python@3.12` can supply Python if you need it. The
+demo and text extraction do not need Tesseract. If you want OCR, install
+Tesseract and the language packs you need (`brew install tesseract
+tesseract-lang` on macOS; for Debian/Ubuntu, `tesseract-ocr`,
+`tesseract-ocr-eng` and, for simplified Chinese, `tesseract-ocr-chi-sim`).
+Check the requested packs with `pale-pdf-md doctor --require-ocr --lang chi_sim+eng`.
+FontTools is optional for advanced font recovery (`python -m pip install '.[font]'`).
+
+## See it work in one command
+
+From the cloned repository, with the virtual environment still active:
 
 ```sh
-pale-pdf-md doctor --require-ocr --lang chi_sim+eng
+python examples/run_demo.py
 ```
 
-FontTools is optional for advanced font recovery (`python -m pip install '.[font]'`).
-Install `.[test]` for development tests. PyPI publishing is not assumed.
+This generates a two-page sample PDF in a fresh temporary directory, converts
+it with OCR off, verifies the publication, and prints the Markdown file and
+index paths. No downloads or private files are needed to run this demo after
+installation. Here is the actual [generated Markdown](examples/demo-output.md):
+
+> **A field guide**
+> Before dawn
+> The observatory opens just before dawn.
+>
+> Field notes
+> Bring a pencil and record the sky conditions.
 
 ## Convert and read
 
@@ -103,12 +115,11 @@ both output libraries; the default 5 GiB free-space reserve is not a quota.
   again from evidence.
 
 See [advanced commands and recovery workflows](docs/advanced.md) for diagnostic
-options, old library formats and migration. See [beta release notes](docs/beta.md)
-for tested scope and limitations.
+options, old library formats and migration. See [release notes](CHANGELOG.md#030) for tested scope and limitations.
 
 ## Limitations
 
-This is a beta, not a universal PDF parser. Multi-column reading order, paragraph
+This is a reading export, not a universal PDF parser. Multi-column reading order, paragraph
 boundaries, typography, small figures, scan recognition and mixed fonts can be
 wrong. Tables are not reconstructed into verified structured data; some are
 preserved as images. Images may be missed. No reliable equation conversion or
