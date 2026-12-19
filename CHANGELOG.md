@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- First stable release of the local reading workflow: `convert-reading`, `verify-reading`, and `doctor`.
+- The checked-in synthetic two-page example reproduces an indexed Markdown publication and now runs in CI.
+- Converter behavior and existing evidence formats are unchanged from beta 2. OCR accuracy and exact page layout are not guaranteed.
+
 ## 0.3.0b2 (beta 2)
 
 - Use SPDX license metadata supported by current setuptools. The license remains AGPL-3.0-only and the wheel includes LICENSE.
